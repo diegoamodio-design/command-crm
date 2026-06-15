@@ -1,37 +1,31 @@
-import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ListToolbar } from "@/components/ui/ListToolbar";
-import { StatusBadge, PriorityBadge } from "@/components/ui/Badge";
-import { Avatar } from "@/components/ui/Avatar";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { StatCard } from "@/components/ui/StatCard";
-import { ComingSoon } from "@/components/ui/ComingSoon";
+import { CharterRequestsClient, type CharterRow } from "@/components/charter-requests/CharterRequestsClient";
 import { CHARTER_STATUSES } from "@/lib/constants";
-import { formatDate, cn } from "@/lib/utils";
-import { PlaneTakeoff, Users, Dog } from "lucide-react";
+import { PlaneTakeoff } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | undefined>;
 
-const WORKFLOW = ["Intake", "Aircraft Match", "Quote", "Contract Payment", "Concierge", "Flight Ready", "Completed"];
-
-function MiniProgress({ status }: { status: string }) {
-  const idx = WORKFLOW.indexOf(status);
-  if (status === "Cancelled") return <span className="text-xs text-charcoal-600">Cancelled</span>;
-  return (
-    <div className="flex items-center gap-1">
-      {WORKFLOW.map((_, i) => (
-        <span key={i} className={cn("h-1.5 w-4 rounded-full", i <= idx ? "bg-navy-500" : "bg-ivory-300")} />
-      ))}
-    </div>
-  );
-}
-
 export default async function CharterRequestsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const requests = await prisma.charterRequest.findMany({ include: { client: true, assignedUser: true }, orderBy: { departureDateTime: "asc" } });
+  const [requests, clients, users] = await Promise.all([
+    prisma.charterRequest.findMany({
+      include: {
+        client: true,
+        assignedUser: true,
+        quotes: { select: { id: true, quoteNumber: true, status: true } },
+        trips: { select: { id: true, route: true, status: true } },
+      },
+      orderBy: { departureDateTime: "asc" },
+    }),
+    prisma.client.findMany({ orderBy: { lastName: "asc" }, select: { id: true, firstName: true, lastName: true } }),
+    prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
+
   const q = (params.q ?? "").toLowerCase();
   const filtered = requests.filter((r) => {
     const name = r.client ? `${r.client.firstName} ${r.client.lastName}`.toLowerCase() : "";
@@ -46,12 +40,33 @@ export default async function CharterRequestsPage({ searchParams }: { searchPara
   const flightReady = requests.filter((r) => r.status === "Flight Ready").length;
   const urgent = requests.filter((r) => r.urgency === "Urgent" && !["Completed", "Cancelled"].includes(r.status)).length;
 
+  const rows: CharterRow[] = filtered.map((r) => ({
+    id: r.id,
+    clientId: r.clientId,
+    clientName: r.client ? `${r.client.firstName} ${r.client.lastName}` : null,
+    assignedUserName: r.assignedUser?.name ?? null,
+    tripType: r.tripType,
+    departureAirport: r.departureAirport,
+    arrivalAirport: r.arrivalAirport,
+    departureDateTime: r.departureDateTime.toISOString(),
+    returnDateTime: r.returnDateTime?.toISOString() ?? null,
+    passengerCount: r.passengerCount,
+    aircraftClassPreference: r.aircraftClassPreference,
+    budgetRange: r.budgetRange,
+    urgency: r.urgency,
+    status: r.status,
+    pets: r.pets,
+    baggageNotes: r.baggageNotes,
+    cateringNotes: r.cateringNotes,
+    groundTransportNotes: r.groundTransportNotes,
+    specialRequests: r.specialRequests,
+    quotes: r.quotes,
+    trips: r.trips,
+  }));
+
   return (
     <div>
-      {params.new === "1" && (
-        <ComingSoon message="Charter request intake form is coming in a later pass. Existing requests are fully viewable." />
-      )}
-      <PageHeader eyebrow="Charter" title="Charter Requests" description="From first intake to flight-ready — manage every charter through the operations workflow." actions={<Link href="/charter-requests?new=1" className="btn-primary"><PlaneTakeoff className="h-4 w-4" />New Request</Link>} />
+      <PageHeader eyebrow="Charter" title="Charter Requests" description="From first intake to flight-ready — manage every charter through the operations workflow." />
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Total Requests" value={requests.length} accent="navy" icon={PlaneTakeoff} />
@@ -68,41 +83,12 @@ export default async function CharterRequestsPage({ searchParams }: { searchPara
         ]}
       />
 
-      <div className="card overflow-hidden">
-        {filtered.length === 0 ? <EmptyState icon={PlaneTakeoff} title="No charter requests found" /> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-ivory-200">
-                  {["Route", "Client", "Departure", "Pax", "Class", "Workflow", "Status", "Coordinator"].map((h) => (
-                    <th key={h} className="whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-charcoal-600">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((r) => (
-                  <tr key={r.id} className="border-b border-ivory-100 last:border-0 table-row-hover">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2 font-medium text-charcoal-800">
-                        {r.departureAirport} → {r.arrivalAirport}
-                        {r.pets && <Dog className="h-3.5 w-3.5 text-charcoal-600" />}
-                      </div>
-                      <div className="text-xs text-charcoal-600">{r.tripType}{r.urgency === "Urgent" ? " · Urgent" : ""}</div>
-                    </td>
-                    <td className="px-4 py-3">{r.client ? <Link href={`/clients/${r.client.id}`} className="text-navy-600 hover:underline">{r.client.firstName} {r.client.lastName}</Link> : "—"}</td>
-                    <td className="px-4 py-3 text-charcoal-600">{formatDate(r.departureDateTime, "datetime")}</td>
-                    <td className="px-4 py-3"><span className="inline-flex items-center gap-1 text-charcoal-700"><Users className="h-3.5 w-3.5" />{r.passengerCount}</span></td>
-                    <td className="px-4 py-3 text-charcoal-600">{r.aircraftClassPreference ?? "—"}</td>
-                    <td className="px-4 py-3"><MiniProgress status={r.status} /></td>
-                    <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
-                    <td className="px-4 py-3">{r.assignedUser ? <Avatar name={r.assignedUser.name} size="sm" /> : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <CharterRequestsClient
+        requests={rows}
+        clients={clients.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` }))}
+        users={users}
+        initialNew={params.new === "1"}
+      />
     </div>
   );
 }

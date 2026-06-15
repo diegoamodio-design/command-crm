@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { ActivityTimeline } from "@/components/ui/ActivityTimeline";
 import { NoteComposer } from "@/components/ui/NoteComposer";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { EditClientProfileModal } from "@/components/clients/EditClientProfileModal";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { Phone, Mail, FileText, Route, CheckSquare, Crown, MapPin, Plane, StickyNote } from "lucide-react";
 
@@ -41,7 +42,8 @@ export default async function ClientProfile({
   searchParams,
 }: PageProps) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const c = await prisma.client.findUnique({
+  const [c, companies] = await Promise.all([
+    prisma.client.findUnique({
     where: { id },
     include: {
       company: true,
@@ -57,7 +59,9 @@ export default async function ClientProfile({
       ownedAircraft: { include: { aircraft: true } },
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
     },
-  });
+    }),
+    prisma.company.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
 
   if (!c) notFound();
 
@@ -110,6 +114,34 @@ export default async function ClientProfile({
           <Link href="/quotes?new=1" className="btn-ghost"><FileText className="h-4 w-4 text-navy-500" />Create Quote</Link>
           <Link href="/charter-requests?new=1" className="btn-ghost"><Route className="h-4 w-4 text-navy-500" />Add Trip</Link>
           <Link href="/tasks?new=1" className="btn-ghost"><CheckSquare className="h-4 w-4 text-navy-500" />Add Task</Link>
+          <EditClientProfileModal
+            companies={companies}
+            client={{
+              id: c.id,
+              firstName: c.firstName,
+              lastName: c.lastName,
+              email: c.email ?? "",
+              phone: c.phone ?? "",
+              companyId: c.companyId ?? "",
+              clientType: c.clientType,
+              status: c.status,
+              homeAirport: c.homeAirport ?? "",
+              preferredAircraftClass: c.preferredAircraftClass ?? "",
+              preferredContactMethod: c.preferredContactMethod ?? "",
+              assistantName: c.assistantName ?? "",
+              assistantEmail: c.assistantEmail ?? "",
+              assistantPhone: c.assistantPhone ?? "",
+              travelPreferences: c.travelPreferences ?? "",
+              cateringPreferences: c.cateringPreferences ?? "",
+              beveragePreferences: c.beveragePreferences ?? "",
+              groundTransportPreferences: c.groundTransportPreferences ?? "",
+              hotelPreferences: c.hotelPreferences ?? "",
+              petTravelNotes: c.petTravelNotes ?? "",
+              privacyNotes: c.privacyNotes ?? "",
+              importantDates: c.importantDates ?? "",
+              frequentDestinations: c.frequentDestinations ?? "",
+            }}
+          />
         </div>
       </div>
 

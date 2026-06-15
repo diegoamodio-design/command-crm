@@ -5,6 +5,7 @@ import { ListToolbar } from "@/components/ui/ListToolbar";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge, Pill } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { NewDocumentButton } from "@/components/documents/NewDocumentModal";
 import { DOCUMENT_TYPES, DOCUMENT_STATUSES } from "@/lib/constants";
 import { formatDate, cn } from "@/lib/utils";
 import { FolderOpen, FileWarning, FileX } from "lucide-react";
@@ -15,10 +16,16 @@ type SearchParams = Record<string, string | undefined>;
 
 export default async function DocumentsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const docs = await prisma.document.findMany({
-    include: { linkedClient: true, linkedTrip: true, linkedAircraft: true, linkedQuote: true, uploadedBy: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const [docs, clients, trips, aircraft, quotes] = await Promise.all([
+    prisma.document.findMany({
+      include: { linkedClient: true, linkedTrip: true, linkedAircraft: true, linkedQuote: true, uploadedBy: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.client.findMany({ orderBy: { lastName: "asc" }, select: { id: true, firstName: true, lastName: true } }),
+    prisma.trip.findMany({ orderBy: { departureDateTime: "desc" }, take: 100, select: { id: true, route: true } }),
+    prisma.aircraft.findMany({ orderBy: { model: "asc" }, select: { id: true, model: true, tailNumber: true } }),
+    prisma.quote.findMany({ orderBy: { createdAt: "desc" }, take: 100, select: { id: true, quoteNumber: true, route: true } }),
+  ]);
 
   const q = (params.q ?? "").toLowerCase();
   const filtered = docs.filter((d) => {
@@ -42,7 +49,22 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
 
   return (
     <div>
-      <PageHeader eyebrow="Service & Ops" title="Documents" description="Agreements, IDs, manifests, compliance, and contracts — with expiration tracking." />
+      <PageHeader
+        eyebrow="Service & Ops"
+        title="Documents"
+        description="Agreements, IDs, manifests, compliance, and contracts — with expiration tracking."
+        actions={
+          <NewDocumentButton
+            clients={clients.map((c) => ({ id: c.id, label: `${c.firstName} ${c.lastName}` }))}
+            trips={trips.map((t) => ({ id: t.id, label: t.route }))}
+            aircraft={aircraft.map((a) => ({ id: a.id, label: `${a.model} · ${a.tailNumber}` }))}
+            quotes={quotes.map((qt) => ({ id: qt.id, label: `${qt.quoteNumber} · ${qt.route}` }))}
+          />
+        }
+      />
+      <p className="-mt-3 mb-5 inline-flex items-center gap-1.5 rounded-full bg-ivory-200 px-3 py-1 text-xs text-charcoal-600">
+        File storage (Amazon S3) is scaffolded — records below store metadata and a mock file URL until uploads are wired.
+      </p>
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Total Documents" value={docs.length} accent="navy" icon={FolderOpen} />

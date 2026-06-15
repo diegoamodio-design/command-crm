@@ -2,8 +2,9 @@
 
 This document orients another AI coding/review agent (Codex, Antigravity, or a
 future Claude session) to the project. It is **honest about what works and what
-is only scaffolded.** Read this first. See also `AGENTS.md` (working rules) and
-`README.md` (full setup + AWS notes).
+is only scaffolded.** Read this first. See also `AGENTS.md` (working rules),
+`README.md` (full setup + AWS notes), and **`DEMO_READINESS_REPORT.md`** (latest
+demo-readiness sprint on branch `claude/demo-readiness-fixes`).
 
 ---
 
@@ -146,7 +147,7 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 | **Real email sending** | None — see SES above. |
 | **Payment / invoicing** | `Invoice` model + read views only; no payment processing. |
 | **Advanced automations** | `runAlertScan()` exists but is **not scheduled** (wire to EventBridge+Lambda later). |
-| **Create flows for Charter Requests & Quotes** | "create" buttons show a clear "coming soon" toast (safe no-op, not a crash). |
+| ~~Create flows for Charter Requests & Quotes~~ | ✅ **Implemented** on branch `claude/demo-readiness-fixes` (create form + builder + charter detail drawer + client edit + mock document record). See `DEMO_READINESS_REPORT.md`. |
 | **Settings** | Display/reference only (toggles are visual, not persisted). |
 
 ---

@@ -21,6 +21,7 @@ tasks, documents, and executive reporting.
 ## Agent Handoff Files
 
 - **[`HANDOFF.md`](HANDOFF.md)** - current project status, verified workflows, and known risks.
+- **[`DEMO_READINESS_REPORT.md`](DEMO_READINESS_REPORT.md)** - demo-readiness sprint (charter/quote/client/document create flows).
 - **[`CODEX_QA_REPORT.md`](CODEX_QA_REPORT.md)** - Codex senior engineer QA report.
 - **[`ANTIGRAVITY_START_HERE.md`](ANTIGRAVITY_START_HERE.md)** - exact product QA instructions for Antigravity.
 - **[`AGENTS.md`](AGENTS.md)** - operating rules for Codex, Claude, and Antigravity.

@@ -5,10 +5,10 @@ import { ListToolbar } from "@/components/ui/ListToolbar";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ComingSoon } from "@/components/ui/ComingSoon";
+import { NewQuoteButton } from "@/components/quotes/NewQuoteModal";
 import { QUOTE_STATUSES } from "@/lib/constants";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
-import { FileText, FilePlus2 } from "lucide-react";
+import { FileText } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,16 @@ type SearchParams = Record<string, string | undefined>;
 
 export default async function QuotesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const quotes = await prisma.quote.findMany({ include: { client: true, aircraftOptions: true }, orderBy: { createdAt: "desc" } });
+  const [quotes, charterRequests, fleet] = await Promise.all([
+    prisma.quote.findMany({ include: { client: true, aircraftOptions: true }, orderBy: { createdAt: "desc" } }),
+    prisma.charterRequest.findMany({
+      where: { status: { notIn: ["Completed", "Cancelled"] } },
+      include: { client: true },
+      orderBy: { departureDateTime: "asc" },
+    }),
+    prisma.aircraft.findMany({ orderBy: { model: "asc" }, select: { id: true, model: true, category: true, passengers: true, rangeNm: true, amenities: true, hourlyRate: true } }),
+  ]);
+
   const q = (params.q ?? "").toLowerCase();
   const filtered = quotes.filter((qt) => {
     const name = qt.client ? `${qt.client.firstName} ${qt.client.lastName}`.toLowerCase() : "";
@@ -31,12 +40,22 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const winRate = decided.length ? Math.round((decided.filter((qt) => qt.status === "Approved").length / decided.length) * 100) : 0;
   const openValue = open.reduce((s, qt) => s + qt.total, 0);
 
+  const charterOptions = charterRequests.map((c) => {
+    const clientName = c.client ? `${c.client.firstName} ${c.client.lastName}` : "—";
+    const route = c.tripType === "Round Trip"
+      ? `${c.departureAirport} → ${c.arrivalAirport} → ${c.departureAirport}`
+      : `${c.departureAirport} → ${c.arrivalAirport}`;
+    return { id: c.id, clientName, route, label: `${c.departureAirport} → ${c.arrivalAirport} · ${clientName} · ${c.status}` };
+  });
+
   return (
     <div>
-      {params.new === "1" && (
-        <ComingSoon message="The quote builder create-flow is coming in a later pass. Existing quotes are fully viewable and actionable." />
-      )}
-      <PageHeader eyebrow="Charter" title="Quotes" description="Build, send, and track private jet quotes with multiple aircraft options." actions={<Link href="/quotes?new=1" className="btn-primary"><FilePlus2 className="h-4 w-4" />Create Quote</Link>} />
+      <PageHeader
+        eyebrow="Charter"
+        title="Quotes"
+        description="Build, send, and track private jet quotes with multiple aircraft options."
+        actions={<NewQuoteButton charterRequests={charterOptions} fleet={fleet} initialOpen={params.new === "1"} />}
+      />
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Open Quotes" value={open.length} accent="gold" icon={FileText} />
