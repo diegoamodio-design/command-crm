@@ -1,0 +1,530 @@
+// Legacy Command CRM — Prisma schema
+//
+// LOCAL DEV uses SQLite (provider below) for zero-config runnability.
+// For PRODUCTION on Railway/Vercel + PostgreSQL, change:
+//     provider = "sqlite"   ->   provider = "postgresql"
+// and point DATABASE_URL at your Postgres instance. Because every
+// status/category field is a portable `String` (validated via
+// src/lib/constants.ts, not native DB enums), NO field rewrites are
+// needed — the schema is portable across both databases.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────── People & Orgs ───────────────────────────────
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  role      String // Admin | Executive Viewer | Sales Advisor | Charter Coordinator | Aircraft Manager | Concierge Coordinator | Finance/Admin
+  title     String?
+  avatarUrl String?
+  phone     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assignedClients         Client[]
+  assignedLeads           Lead[]
+  assignedTasks           Task[]
+  assignedCharterRequests CharterRequest[]
+  coordinatedTrips        Trip[]
+  assignedConcierge       ConciergeRequest[]
+  managedAccounts         AircraftManagementAccount[]
+  fractionalOpps          FractionalOwnershipOpportunity[]
+  salesDeals              AircraftSalesDeal[]
+  notifications           Notification[]
+  authoredNotes           Note[]
+  uploadedDocuments       Document[]
+  leadActivities          LeadActivity[]
+  calendarEvents          CalendarEvent[]
+}
+
+model Company {
+  id           String   @id @default(cuid())
+  name         String
+  type         String // Business | Family Office | Broker Partner | Vendor | Owner Entity
+  website      String?
+  phone        String?
+  billingEmail String?
+  address      String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  clients Client[]
+  leads   Lead[]
+}
+
+model Client {
+  id                      String   @id @default(cuid())
+  firstName               String
+  lastName                String
+  email                   String?
+  phone                   String?
+  companyId               String?
+  company                 Company? @relation(fields: [companyId], references: [id])
+  clientType              String // Prospect | Charter Client | Jet Card Member | Fractional Prospect | Aircraft Owner | Aircraft Sales Prospect | VIP
+  status                  String // Active | Prospect | VIP | Inactive
+  homeAirport             String?
+  preferredAircraftClass  String?
+  preferredContactMethod  String?
+  assistantName           String?
+  assistantEmail          String?
+  assistantPhone          String?
+  lifetimeValue           Float    @default(0)
+  assignedUserId          String?
+  assignedUser            User?    @relation(fields: [assignedUserId], references: [id])
+  travelPreferences       String?
+  cateringPreferences     String?
+  beveragePreferences     String?
+  groundTransportPreferences String?
+  hotelPreferences        String?
+  petTravelNotes          String?
+  privacyNotes            String?
+  importantDates          String?
+  frequentDestinations    String?
+  lastContactAt           DateTime?
+  nextFollowUpAt          DateTime?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  leads            Lead[]
+  charterRequests  CharterRequest[]
+  quotes           Quote[]
+  trips            Trip[]
+  jetCards         JetCardMembership[]
+  fractionalOpps   FractionalOwnershipOpportunity[]
+  salesDeals       AircraftSalesDeal[]
+  conciergeRequests ConciergeRequest[]
+  ownedAircraft    AircraftOwner[]
+  documents        Document[]
+  notes            Note[]
+  tasks            Task[]
+}
+
+// ─────────────────────────────── Sales & Pipeline ───────────────────────────────
+
+model Lead {
+  id                     String   @id @default(cuid())
+  clientId               String?
+  client                 Client?  @relation(fields: [clientId], references: [id])
+  companyId              String?
+  company                Company? @relation(fields: [companyId], references: [id])
+  contactName            String? // fallback display name when no client linked
+  leadType               String // Charter | Jet Card | Fractional Ownership | Aircraft Management | Aircraft Sales | Concierge
+  source                 String // Website | Referral | Event | Partner | Existing Client | Social | Manual
+  stage                  String // New Inquiry | Qualified | Consultation Scheduled | Needs Quote | Quote Sent | Negotiating | Won | Lost | Nurture
+  priority               String // Low | Medium | High | VIP
+  estimatedValue         Float    @default(0)
+  routeOrMission         String?
+  preferredAircraftClass String?
+  passengerCount         Int?
+  budgetRange            String?
+  nextFollowUpAt         DateTime?
+  assignedUserId         String?
+  assignedUser           User?    @relation(fields: [assignedUserId], references: [id])
+  notes                  String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  activities LeadActivity[]
+  tasks      Task[]
+  noteLog    Note[]
+}
+
+model LeadActivity {
+  id        String   @id @default(cuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  type      String // Stage Change | Note | Call | Email | Meeting | Task | Created
+  summary   String
+  createdAt DateTime @default(now())
+}
+
+model CharterRequest {
+  id                     String   @id @default(cuid())
+  clientId               String?
+  client                 Client?  @relation(fields: [clientId], references: [id])
+  tripType               String // One Way | Round Trip | Multi City
+  departureAirport       String
+  arrivalAirport         String
+  departureDateTime      DateTime
+  returnDateTime         DateTime?
+  passengerCount         Int
+  aircraftClassPreference String?
+  baggageNotes           String?
+  pets                   Boolean  @default(false)
+  cateringNotes          String?
+  groundTransportNotes   String?
+  specialRequests        String?
+  budgetRange            String?
+  urgency                String? // Low | Standard | High | Urgent
+  status                 String // Intake | Aircraft Match | Quote | Contract Payment | Concierge | Flight Ready | Completed | Cancelled
+  assignedUserId         String?
+  assignedUser           User?    @relation(fields: [assignedUserId], references: [id])
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  quotes Quote[]
+  trips  Trip[]
+}
+
+model Quote {
+  id               String   @id @default(cuid())
+  quoteNumber      String   @unique
+  clientId         String?
+  client           Client?  @relation(fields: [clientId], references: [id])
+  charterRequestId String?
+  charterRequest   CharterRequest? @relation(fields: [charterRequestId], references: [id])
+  route            String
+  estimatedFlightHours Float?
+  subtotal         Float    @default(0)
+  taxesFees        Float    @default(0)
+  conciergeAddOns  Float    @default(0)
+  total            Float    @default(0)
+  margin           Float    @default(0) // percentage
+  expiresAt        DateTime?
+  status           String // Draft | Sent | Viewed | Approved | Declined | Expired
+  internalNotes    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  aircraftOptions QuoteAircraftOption[]
+  trips           Trip[]
+  documents       Document[]
+  noteLog         Note[]
+}
+
+model QuoteAircraftOption {
+  id             String  @id @default(cuid())
+  quoteId        String
+  quote          Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  aircraftId     String?
+  aircraft       Aircraft? @relation(fields: [aircraftId], references: [id])
+  aircraftModel  String
+  category       String
+  passengers     Int
+  rangeNm        Int
+  cabinHighlights String?
+  estimatedPrice Float
+  selected       Boolean @default(false)
+}
+
+model Trip {
+  id                   String   @id @default(cuid())
+  clientId             String?
+  client               Client?  @relation(fields: [clientId], references: [id])
+  charterRequestId     String?
+  charterRequest       CharterRequest? @relation(fields: [charterRequestId], references: [id])
+  quoteId              String?
+  quote                Quote?   @relation(fields: [quoteId], references: [id])
+  aircraftId           String?
+  aircraft             Aircraft? @relation(fields: [aircraftId], references: [id])
+  route                String
+  departureAirport     String
+  arrivalAirport       String
+  departureDateTime    DateTime
+  returnDateTime       DateTime?
+  status               String // Requested | Quoted | Confirmed | In Progress | Completed | Cancelled
+  crewStatus           String? // Pending | Assigned | Confirmed
+  cateringStatus       String?
+  groundTransportStatus String?
+  documentStatus       String?
+  paymentStatus        String?
+  assignedCoordinatorId String?
+  assignedCoordinator  User?    @relation(fields: [assignedCoordinatorId], references: [id])
+  internalNotes        String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  passengers       TripPassenger[]
+  checklistItems   TripChecklistItem[]
+  conciergeRequests ConciergeRequest[]
+  documents        Document[]
+  noteLog          Note[]
+}
+
+model TripPassenger {
+  id          String  @id @default(cuid())
+  tripId      String
+  trip        Trip    @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  name        String
+  type        String  @default("Passenger") // Passenger | Lead Passenger | Child | Infant | Pet
+  documentOk  Boolean @default(false)
+  notes       String?
+}
+
+model TripChecklistItem {
+  id        String  @id @default(cuid())
+  tripId    String
+  trip      Trip    @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  label     String
+  completed Boolean @default(false)
+  order     Int     @default(0)
+}
+
+// ─────────────────────────────── Fleet & Management ───────────────────────────────
+
+model Aircraft {
+  id               String   @id @default(cuid())
+  model            String
+  category         String // Light Jet | Premium Light Jet | Mid Jet | Super Mid Jet | Premium Super Mid Jet | Heavy Jet | Premium Long Range Heavy Jet
+  tailNumber       String   @unique
+  passengers       Int
+  rangeNm          Int
+  speedMph         Int
+  cabinDimensions  String?
+  cargoCapacity    String?
+  wifi             Boolean  @default(true)
+  amenities        String?
+  availabilityStatus String // Available | On Trip | Maintenance | Owner Use | Unavailable
+  maintenanceStatus  String // Current | Due Soon | Overdue
+  nextMaintenanceDate DateTime?
+  hourlyRate       Float?
+  imageUrl         String?
+  isManaged        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  quoteOptions     QuoteAircraftOption[]
+  trips            Trip[]
+  owners           AircraftOwner[]
+  managementAccount AircraftManagementAccount[]
+  documents        Document[]
+  noteLog          Note[]
+}
+
+model AircraftOwner {
+  id         String   @id @default(cuid())
+  clientId   String
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  aircraftId String
+  aircraft   Aircraft @relation(fields: [aircraftId], references: [id], onDelete: Cascade)
+  ownershipPct Float  @default(100)
+  since      DateTime?
+}
+
+model AircraftManagementAccount {
+  id                       String   @id @default(cuid())
+  ownerId                  String? // Client id of the owner
+  ownerName                String
+  aircraftId               String?
+  aircraft                 Aircraft? @relation(fields: [aircraftId], references: [id])
+  relationshipManagerId    String?
+  relationshipManager      User?    @relation(fields: [relationshipManagerId], references: [id])
+  managementStatus         String // Active | Onboarding | Paused | Offboarding
+  ownerAvailabilityPreference String?
+  monthlyUtilization       Float    @default(0) // hours
+  charterRevenueEstimate   Float    @default(0)
+  nextMaintenanceDate      DateTime?
+  nextOwnerReportDate      DateTime?
+  openTasksCount           Int      @default(0)
+  notes                    String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+}
+
+// ─────────────────────────────── Programs ───────────────────────────────
+
+model JetCardMembership {
+  id            String   @id @default(cuid())
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tier          String // Founders | Signature | Elite | Classic
+  hoursPurchased Float
+  hoursUsed     Float    @default(0)
+  hoursRemaining Float
+  hourlyRate    Float
+  renewalDate   DateTime?
+  status        String // Active | Low Hours | Renewal Soon | Expired
+  favoriteRoutes String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model FractionalOwnershipOpportunity {
+  id                  String   @id @default(cuid())
+  clientId            String?
+  client              Client?  @relation(fields: [clientId], references: [id])
+  shareSize           String // 1/16 | 1/8 | 1/4 | 1/2 | Full
+  aircraftInterest    String?
+  budget              Float    @default(0)
+  stage               String // New Interest | Consultation | Proposal | Agreement | Active Owner | Lost
+  flightHourAllocation Int?
+  maintenanceShare    String?
+  documentStatus      String?
+  nextStep            String?
+  assignedUserId      String?
+  assignedUser        User?    @relation(fields: [assignedUserId], references: [id])
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model AircraftSalesDeal {
+  id                 String   @id @default(cuid())
+  clientId           String?
+  client             Client?  @relation(fields: [clientId], references: [id])
+  dealType           String // Acquisition | Sale
+  aircraftType       String
+  budgetOrAskingPrice Float   @default(0)
+  stage              String // New Interest | Needs Aircraft Match | Aircraft Shortlist | Due Diligence | Offer Negotiation | Contract | Pre Purchase Inspection | Closing | Delivery Post Sale
+  timeline           String?
+  documentsMissing   String?
+  assignedBrokerId   String?
+  assignedBroker     User?    @relation(fields: [assignedBrokerId], references: [id])
+  nextStep           String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+// ─────────────────────────────── Concierge ───────────────────────────────
+
+model ConciergeRequest {
+  id             String   @id @default(cuid())
+  clientId       String?
+  client         Client?  @relation(fields: [clientId], references: [id])
+  tripId         String?
+  trip           Trip?    @relation(fields: [tripId], references: [id])
+  requestType    String // Catering | Ground Transportation | Hotel | Yachting | Golf | Culinary Experience | VIP Event | Pet Travel | Security | Special Request
+  vendorId       String?
+  vendor         Vendor?  @relation(fields: [vendorId], references: [id])
+  deadline       DateTime?
+  status         String // New | In Progress | Waiting Vendor | Confirmed | Completed | Cancelled
+  priority       String // Low | Medium | High | VIP
+  assignedUserId String?
+  assignedUser   User?    @relation(fields: [assignedUserId], references: [id])
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Vendor {
+  id         String   @id @default(cuid())
+  name       String
+  category   String // Catering | Ground | Hotel | Security | Experience | FBO | Other
+  contact    String?
+  phone      String?
+  email      String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  conciergeRequests ConciergeRequest[]
+  invoices          Invoice[]
+}
+
+// ─────────────────────────────── Ops: Tasks, Calendar, Docs ───────────────────────────────
+
+model Task {
+  id              String   @id @default(cuid())
+  title           String
+  description     String?
+  type            String? // Call client | Send quote | Follow up | Collect documents | etc.
+  status          String // Open | In Progress | Completed | Cancelled
+  priority        String // Low | Medium | High | VIP
+  dueDate         DateTime?
+  assignedUserId  String?
+  assignedUser    User?    @relation(fields: [assignedUserId], references: [id])
+  relatedClientId String?
+  relatedClient   Client?  @relation(fields: [relatedClientId], references: [id])
+  relatedLeadId   String?
+  relatedLead     Lead?    @relation(fields: [relatedLeadId], references: [id])
+  relatedTripId   String?
+  relatedQuoteId  String?
+  relatedAircraftId String?
+  autoGenerated   Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model CalendarEvent {
+  id          String   @id @default(cuid())
+  title       String
+  type        String // Consultation | Charter Flight | Follow-up | Maintenance | Owner Meeting | Jet Card Renewal | Document Expiration | Concierge Deadline
+  startAt     DateTime
+  endAt       DateTime?
+  allDay      Boolean  @default(false)
+  location    String?
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  relatedType String?
+  relatedId   String?
+  notes       String?
+  createdAt   DateTime @default(now())
+}
+
+model Document {
+  id             String   @id @default(cuid())
+  fileName       String
+  type           String // Agreement | Invoice | ID | Passport | Passenger Manifest | Aircraft Document | Compliance | Contract | NDA | Quote | Other
+  status         String // Current | Missing | Expiring Soon | Expired
+  linkedClientId String?
+  linkedClient   Client?  @relation(fields: [linkedClientId], references: [id])
+  linkedTripId   String?
+  linkedTrip     Trip?    @relation(fields: [linkedTripId], references: [id])
+  linkedAircraftId String?
+  linkedAircraft Aircraft? @relation(fields: [linkedAircraftId], references: [id])
+  linkedQuoteId  String?
+  linkedQuote    Quote?   @relation(fields: [linkedQuoteId], references: [id])
+  expirationDate DateTime?
+  uploadedById   String?
+  uploadedBy     User?    @relation(fields: [uploadedById], references: [id])
+  fileUrl        String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Note {
+  id         String   @id @default(cuid())
+  body       String
+  authorId   String?
+  author     User?    @relation(fields: [authorId], references: [id])
+  clientId   String?
+  client     Client?  @relation(fields: [clientId], references: [id])
+  leadId     String?
+  lead       Lead?    @relation(fields: [leadId], references: [id])
+  quoteId    String?
+  quote      Quote?   @relation(fields: [quoteId], references: [id])
+  tripId     String?
+  trip       Trip?    @relation(fields: [tripId], references: [id])
+  aircraftId String?
+  aircraft   Aircraft? @relation(fields: [aircraftId], references: [id])
+  createdAt  DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  type      String // alert | reminder | info | success
+  read      Boolean  @default(false)
+  linkedUrl String?
+  createdAt DateTime @default(now())
+}
+
+model Invoice {
+  id          String   @id @default(cuid())
+  invoiceNumber String @unique
+  clientName  String
+  vendorId    String?
+  vendor      Vendor?  @relation(fields: [vendorId], references: [id])
+  amount      Float
+  status      String // Draft | Sent | Paid | Overdue | Void
+  issuedAt    DateTime?
+  dueAt       DateTime?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
