@@ -69,8 +69,8 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 | `/leads` | Kanban + table, CRUD, convert |
 | `/clients` (+ `/clients/[id]`) | List + 10-tab profile |
 | `/companies` | List |
-| `/charter-requests` | List + workflow status (create = coming soon) |
-| `/quotes` (+ `/quotes/[id]`) | List + builder/detail + actions (create = coming soon) |
+| `/charter-requests` | List + intake modal + workflow detail drawer/edit |
+| `/quotes` (+ `/quotes/[id]`) | List + quote builder + detail + approve/convert actions |
 | `/trips` (+ `/trips/[id]`) | List + ops checklist |
 | `/fleet` (+ `/fleet/[id]`) | Cards by category + detail |
 | `/tasks` | Saved views, toggle, create |
@@ -127,6 +127,12 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
   quotes, trips, jet card, fractional, concierge, documents, activity).
 - **Quotes:** status transitions (Sent/Viewed/Approved/Declined) + **idempotent
   convert-to-trip**, with aircraft options and cost breakdown.
+- **Charter Requests:** intake modal, workflow detail drawer, status/urgency and
+  operational notes editing.
+- **Quote Builder:** creates quotes from charter requests, creates aircraft
+  options, calculates server-authoritative totals, and schedules follow-up.
+- **Clients/Documents:** client profile editing and mock document metadata record
+  creation work for internal demo.
 - **Trips:** interactive checklist toggles, service-status controls, manifest.
 - **Concierge:** status board with live status changes.
 - **Tasks:** saved views, toggle complete, create, delete.
@@ -142,7 +148,7 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 |------|--------|
 | **Authentication** | `/login` is a demo door; **no session enforcement; every route is public.** |
 | **Cognito** | `src/lib/auth/cognito.ts` — config + Hosted UI URL helpers only; `verifyIdToken` intentionally throws. |
-| **S3 uploads/downloads** | `src/lib/aws/s3.ts` — pre-signed URL helpers ready, **not wired into the Documents UI**; returns mock URLs locally. |
+| **S3 uploads/downloads** | `src/lib/aws/s3.ts` — pre-signed URL helpers ready, **not wired for real file transfer**; Documents UI creates metadata records with mock URLs only. |
 | **SES email** | `src/lib/aws/ses.ts` — send + templated helpers ready, **not triggered by any workflow**; logs instead of sending locally. |
 | **PostgreSQL / RDS** | Schema **validated** against the postgres provider, but **no live runtime test** (Docker is not installed in this environment). |
 | **App Runner / Fargate** | Dockerfile + compose provided; **not built or deployed** here. |
@@ -185,10 +191,12 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 - **AWS deployment:** **NOT complete.** Dockerfile/compose are provided and the
   empty `public/` directory is tracked for standalone builds, but the image has
   not been built/deployed; App Runner/RDS/S3/Cognito/SES are unconfigured.
-- **Document storage:** S3 not wired; document file URLs are placeholders.
+- **Document storage:** S3 file transfer is not wired; document records store
+  metadata and mock file URLs.
 - **Email sending:** SES not wired; no email is actually sent.
-- **Incomplete CRUD/forms:** Charter Request and Quote **create** flows are not
-  built (safe "coming soon" toast). All other core entities have working CRUD.
+- **Internal-demo scope:** Charter Request and Quote create flows are now built
+  for demo. Production-grade validation, permissions, audit trails, and file
+  transfer still need hardening.
 
 ---
 
@@ -217,8 +225,8 @@ Step-by-step setup notes are in `README.md` → "Production Deployment — AWS".
 - Validate the PostgreSQL path: `npm run db:use-postgres`, point `DATABASE_URL`
   at a Postgres instance (or `docker compose up -d db`), `prisma db push`,
   `db:seed`, `build`. Report results. Then `npm run db:use-sqlite`.
-- Finish/replace scaffolds where appropriate (auth, S3 wiring, SES wiring) —
-  but make **minimal, safe fixes**; keep the MVP stable.
+- Finish/replace scaffolds only when explicitly scoped (auth, S3 wiring, SES
+  wiring) — make **minimal, safe fixes** and keep the MVP stable.
 - **Always run `npm run build` after changes.** Don't touch the UI design.
 
 ---
@@ -232,7 +240,8 @@ Step-by-step setup notes are in `README.md` → "Production Deployment — AWS".
 - Produce a **prioritized product QA report** focused on: usability, dead ends,
   confusing states, empty/loading states, the premium private-aviation feel,
   and workflow clarity.
-- Note where "coming soon" gaps (charter/quote create) hurt the flow.
+- Note where scaffolded production gaps (auth, S3 file transfer, SES, settings)
+  hurt confidence or workflow clarity.
 
 ---
 
@@ -248,16 +257,21 @@ POSTGRES_STATUS:       SCHEMA VALIDATED ONLY   (no live DB runtime test — Dock
 AWS_READY_STATUS:      PARTIAL   (Dockerfile, env, S3/SES/Cognito wrappers, RDS path; not deployed/wired)
 CODEX_READY:           COMPLETE
 ANTIGRAVITY_READY:     YES
+DEMO_QA_STATUS:        PASS   (codex/demo-readiness-qa; validation/docs follow-up)
+ANTIGRAVITY_RETEST_READY: YES
 ```
 
 **CODEX_READY: COMPLETE** — Codex QA is complete on branch
-`codex/mvp-qa-fixes`; build passes, Prisma generates, seed runs, all main
-routes render, repo is committed, README + AGENTS + HANDOFF + .env.example +
+`codex/mvp-qa-fixes`; build passes, Prisma generates, seed runs, all main routes
+render, repo is committed, README + AGENTS + HANDOFF + .env.example +
 CODEX_QA_REPORT + ANTIGRAVITY_START_HERE exist, and no known crash-level bugs
-remain from the Codex pass.
+remain from the Codex pass. Demo-readiness QA follow-up is on
+`codex/demo-readiness-qa`; it keeps the same feature scope and hardens API
+validation plus handoff accuracy.
 
 **ANTIGRAVITY_READY: YES** — app runs locally, the main workflow is testable,
-and all UI pages render. → *Send to Antigravity for product workflow QA.*
+and all UI pages render. **ANTIGRAVITY_RETEST_READY: YES** for internal-demo
+product QA. This does not mean production-ready.
 
 > Reminder: "ready for QA" ≠ "production-ready." Auth, PostgreSQL runtime, S3,
 > SES, and AWS deployment are **not** complete (see §7 and §9).

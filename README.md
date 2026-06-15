@@ -9,8 +9,10 @@ concierge/lifestyle, with quote building, trip operations, owner relationships,
 tasks, documents, and executive reporting.
 
 > **Status:** MVP, stabilized. Builds clean on Next.js 16, audit is clean, all
-> main routes render, and core workflows work. Authentication, S3 uploads, and SES email are **scaffolded, not yet
-> enforced/wired** — see [What's scaffolded](#-whats-scaffolded-not-production-ready).
+> main routes render, and core workflows work. The demo-readiness branch adds
+> charter request intake, a quote builder, client profile editing, and document
+> metadata capture. Authentication, real S3 uploads/downloads, and SES email are
+> **scaffolded, not yet enforced/wired** — see [What's scaffolded](#-whats-scaffolded-not-production-ready).
 >
 > **Reviewing or handing off this repo?** Start with **[`HANDOFF.md`](HANDOFF.md)**
 > (status, verified workflows, risks, Codex/Antigravity instructions) and
@@ -34,9 +36,10 @@ tasks, documents, and executive reporting.
 - **18 sections** — Dashboard, Leads, Clients, Companies, Charter Requests,
   Quotes, Trips, Fleet, Aircraft Management, Jet Cards, Fractional, Aircraft
   Sales, Concierge, Tasks, Calendar, Documents, Reports, Settings.
-- **Real CRUD** — leads (create/edit/delete/convert), clients, tasks; quote
-  status transitions + convert-to-trip; trip ops checklist; concierge board;
-  notes & activity timelines.
+- **Real CRUD** — leads (create/edit/delete/convert), clients, tasks; charter
+  request intake/status editing; quote builder/status transitions +
+  convert-to-trip; trip ops checklist; concierge board; notes & activity
+  timelines.
 - **Workflow automations** — new lead → follow-up task; approved quote → trip +
   checklist; trip completed → post-flight task; alert scan for jet-card /
   maintenance / document / owner-report.
@@ -224,13 +227,13 @@ AWS (all optional locally): `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
 
 - **Authentication** — `/login` is a demo; no session enforcement. Cognito is
   scaffolded in `src/lib/auth/cognito.ts`. Every route is currently public.
-- **S3 document upload/download** — wrapper ready; UI not wired; file URLs are
-  placeholders.
+- **S3 document upload/download** — wrapper ready; real file transfer is not
+  wired; document UI stores metadata and mock file URLs only.
 - **SES email** — helpers ready; not triggered by any workflow; logs locally.
 - **PostgreSQL/RDS** — schema is portable and validates for Postgres, but full
   runtime has not been tested in this environment (Docker is not installed).
-- **Create flows for Charter Requests and Quotes** — list/detail/actions work;
-  the "create" buttons show a clear "coming soon" toast (no crash).
+- **Production document storage** — document records can be created for demo,
+  but file bytes are not uploaded/downloaded yet.
 
 ---
 

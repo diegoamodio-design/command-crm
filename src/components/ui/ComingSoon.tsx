@@ -8,9 +8,9 @@ import { useToast } from "@/components/ui/Toast";
  * Safety net for not-yet-implemented "create" entry points.
  *
  * Several Quick-Add / "New X" buttons across the app deep-link to a section
- * with `?new=1`. For sections whose create form is not built yet (Charter
- * Requests, Quotes), this component fires a clear "coming soon" toast on mount
- * instead of leaving a silent no-op button. It renders nothing visible.
+ * with `?new=1`. For sections whose create form is not built yet, this
+ * component fires a clear "coming soon" toast on mount instead of leaving a
+ * silent no-op button. It renders nothing visible.
  */
 export function ComingSoon({ message }: { message: string }) {
   const { toast } = useToast();

@@ -4,6 +4,8 @@ Start here for the senior-engineer review of the demo-readiness work.
 
 ## 1. Branch To Review
 - **Branch:** `claude/demo-readiness-fixes`
+- **Codex QA follow-up branch:** `codex/demo-readiness-qa` (minimal validation
+  and documentation accuracy fixes only)
 - **Base branch:** `codex/mvp-qa-fixes` (this branch is a clean descendant — your earlier QA commit `a5d6ed9 Codex QA fixes for MVP stability` is intact in history)
 - **Latest demo-readiness commit:** `2dba603 Implement demo-ready charter quote client and document flows`
 - **Purpose:** Close the five internal-demo blockers Antigravity identified, with minimal, safe changes — no redesign, no new modules, no AWS/auth/S3/SES production work.
@@ -77,6 +79,8 @@ This branch implements all five so the primary workflow is demoable end-to-end f
 - Broken imports / broken route handlers.
 - Incorrect Prisma field names vs `schema.prisma`.
 - Missing or weak input validation on the new POST/PATCH routes.
+- Bad dates, bad numbers, invalid status/type values, and missing linked records
+  should return 400/404 rather than leaking generic 500s.
 - Date parsing (`datetime-local` / `date` → `new Date(...)`).
 - Number parsing (`Number(...)` on form strings; NaN handling).
 - Nullable-field assumptions (optional fields coerced to `null`).
