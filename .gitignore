@@ -7,27 +7,33 @@
 /.next/
 /out/
 
-# production
+# production / build artifacts
 /build
+*.tsbuildinfo
+next-env.d.ts
 
 # misc
 .DS_Store
 *.pem
 
-# debug
+# logs
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# local env files
-.env*.local
+# local env files (NEVER commit secrets — use AWS Secrets Manager in prod)
 .env
+.env.*
+!.env.example
 
-# prisma / sqlite
+# local databases (SQLite) — never commit
+*.db
+*.db-journal
+dev.db
+/prisma/dev.db
 /prisma/*.db
 /prisma/*.db-journal
-/prisma/migrations/
 
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# NOTE: prisma/migrations/ is intentionally NOT ignored — commit migrations
+# so `prisma migrate deploy` is reproducible on AWS RDS.

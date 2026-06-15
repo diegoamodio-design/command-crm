@@ -1,0 +1,48 @@
+# Local PostgreSQL for testing the production database path before AWS RDS.
+#
+# Usage:
+#   docker compose up -d db
+#   npm run db:use-postgres
+#   export DATABASE_URL="postgresql://legacy:legacy@localhost:5432/legacy_command?schema=public"
+#   npx prisma db push && npm run db:seed && npm run build
+#
+# To go back to the instant SQLite demo:  npm run db:use-sqlite
+#
+# (Optional) run the full app container too:  docker compose --profile app up --build
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: legacy-command-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: legacy
+      POSTGRES_PASSWORD: legacy
+      POSTGRES_DB: legacy_command
+    ports:
+      - "5432:5432"
+    volumes:
+      - legacy_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legacy -d legacy_command"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Optional: run the built app image against the local DB.
+  app:
+    profiles: ["app"]
+    build: .
+    container_name: legacy-command-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://legacy:legacy@db:5432/legacy_command?schema=public"
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+      NODE_ENV: "production"
+    ports:
+      - "3000:3000"
+
+volumes:
+  legacy_pgdata:

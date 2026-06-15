@@ -5,6 +5,7 @@ import { ListToolbar } from "@/components/ui/ListToolbar";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ComingSoon } from "@/components/ui/ComingSoon";
 import { QUOTE_STATUSES } from "@/lib/constants";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { FileText, FilePlus2 } from "lucide-react";
@@ -29,6 +30,9 @@ export default async function QuotesPage({ searchParams }: { searchParams: Recor
 
   return (
     <div>
+      {searchParams.new === "1" && (
+        <ComingSoon message="The quote builder create-flow is coming in a later pass. Existing quotes are fully viewable and actionable." />
+      )}
       <PageHeader eyebrow="Charter" title="Quotes" description="Build, send, and track private jet quotes with multiple aircraft options." actions={<Link href="/quotes?new=1" className="btn-primary"><FilePlus2 className="h-4 w-4" />Create Quote</Link>} />
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">

@@ -6,6 +6,7 @@ import { StatusBadge, PriorityBadge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatCard } from "@/components/ui/StatCard";
+import { ComingSoon } from "@/components/ui/ComingSoon";
 import { CHARTER_STATUSES } from "@/lib/constants";
 import { formatDate, cn } from "@/lib/utils";
 import { PlaneTakeoff, Users, Dog } from "lucide-react";
@@ -44,6 +45,9 @@ export default async function CharterRequestsPage({ searchParams }: { searchPara
 
   return (
     <div>
+      {searchParams.new === "1" && (
+        <ComingSoon message="Charter request intake form is coming in a later pass. Existing requests are fully viewable." />
+      )}
       <PageHeader eyebrow="Charter" title="Charter Requests" description="From first intake to flight-ready — manage every charter through the operations workflow." actions={<Link href="/charter-requests?new=1" className="btn-primary"><PlaneTakeoff className="h-4 w-4" />New Request</Link>} />
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">

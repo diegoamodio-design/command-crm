@@ -12,12 +12,20 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
     "setup": "prisma generate && prisma db push && tsx prisma/seed.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "db:use-postgres": "node scripts/set-db-provider.mjs postgresql",
+    "db:use-sqlite": "node scripts/set-db-provider.mjs sqlite"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1068.0",
+    "@aws-sdk/client-ses": "^3.1068.0",
+    "@aws-sdk/s3-request-presigner": "^3.1068.0",
     "@prisma/client": "^5.22.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
