@@ -242,18 +242,18 @@ AUDIT_STATUS:          PASS   (0 vulnerabilities at moderate+)
 ROUTE_SWEEP_STATUS:    PASS   (all routes 200, no runtime errors; /fractional-ownership 307→/fractional)
 POSTGRES_STATUS:       SCHEMA VALIDATED ONLY   (no live DB runtime test — Docker unavailable)
 AWS_READY_STATUS:      PARTIAL   (Dockerfile, env, S3/SES/Cognito wrappers, RDS path; not deployed/wired)
-CODEX_READY:           YES
+CODEX_READY:           COMPLETE
 ANTIGRAVITY_READY:     YES
 ```
 
-**CODEX_READY: YES** — build passes, Prisma generates, seed runs, all main
-routes render, repo is committed, README + AGENTS + HANDOFF + .env.example
-exist, no known crash-level bugs. → *Send this repo to Codex for senior
-engineer QA.*
+**CODEX_READY: COMPLETE** — Codex QA is complete on branch
+`codex/mvp-qa-fixes`; build passes, Prisma generates, seed runs, all main
+routes render, repo is committed, README + AGENTS + HANDOFF + .env.example +
+CODEX_QA_REPORT + ANTIGRAVITY_START_HERE exist, and no known crash-level bugs
+remain from the Codex pass.
 
 **ANTIGRAVITY_READY: YES** — app runs locally, the main workflow is testable,
-and all UI pages render. → *After Codex review/fixes, send to Antigravity for
-product workflow QA.*
+and all UI pages render. → *Send to Antigravity for product workflow QA.*
 
 > Reminder: "ready for QA" ≠ "production-ready." Auth, PostgreSQL runtime, S3,
 > SES, and AWS deployment are **not** complete (see §7 and §9).

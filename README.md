@@ -18,6 +18,15 @@ tasks, documents, and executive reporting.
 
 ---
 
+## Agent Handoff Files
+
+- **[`HANDOFF.md`](HANDOFF.md)** - current project status, verified workflows, and known risks.
+- **[`CODEX_QA_REPORT.md`](CODEX_QA_REPORT.md)** - Codex senior engineer QA report.
+- **[`ANTIGRAVITY_START_HERE.md`](ANTIGRAVITY_START_HERE.md)** - exact product QA instructions for Antigravity.
+- **[`AGENTS.md`](AGENTS.md)** - operating rules for Codex, Claude, and Antigravity.
+
+---
+
 ## ✨ Highlights
 
 - **18 sections** — Dashboard, Leads, Clients, Companies, Charter Requests,
