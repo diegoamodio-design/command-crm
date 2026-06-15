@@ -13,9 +13,10 @@ import { Plane, User, FileText } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function TripDetail({ params }: { params: { id: string } }) {
+export default async function TripDetail({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const t = await prisma.trip.findUnique({
-    where: { id: params.id },
+    where: { id },
     include: {
       client: true,
       aircraft: true,

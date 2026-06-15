@@ -12,6 +12,8 @@ import { Route } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
+type SearchParams = Record<string, string | undefined>;
+
 function ServiceDot({ label, status }: { label: string; status: string | null }) {
   const ok = status === "Confirmed" || status === "Paid" || status === "Current";
   const warn = status === "Deposit" || status === "Pending" || status === "Assigned";
@@ -20,13 +22,14 @@ function ServiceDot({ label, status }: { label: string; status: string | null })
   );
 }
 
-export default async function TripsPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+export default async function TripsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
   const trips = await prisma.trip.findMany({ include: { client: true, aircraft: true, assignedCoordinator: true }, orderBy: { departureDateTime: "desc" } });
-  const q = (searchParams.q ?? "").toLowerCase();
+  const q = (params.q ?? "").toLowerCase();
   const filtered = trips.filter((t) => {
     const name = t.client ? `${t.client.firstName} ${t.client.lastName}`.toLowerCase() : "";
     if (q && !name.includes(q) && !t.route.toLowerCase().includes(q)) return false;
-    if (searchParams.status && t.status !== searchParams.status) return false;
+    if (params.status && t.status !== params.status) return false;
     return true;
   });
 

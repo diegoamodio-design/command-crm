@@ -327,7 +327,7 @@ function LeadDetail({
           <button disabled={busy} onClick={() => onConvert(lead.id, "client")} className="btn-ghost text-xs"><ArrowRightLeft className="h-3.5 w-3.5" />To Client</button>
           <button disabled={busy} onClick={() => onConvert(lead.id, "charter")} className="btn-ghost text-xs"><ArrowRightLeft className="h-3.5 w-3.5" />To Charter</button>
           <button disabled={busy} onClick={() => onConvert(lead.id, "sales")} className="btn-ghost text-xs"><ArrowRightLeft className="h-3.5 w-3.5" />To Sales Deal</button>
-          <button disabled={busy} onClick={() => onConvert(lead.id, "jetcard")} className="btn-ghost text-xs"><ArrowRightLeft className="h-3.5 w-3.5" />To Fractional</button>
+          <button disabled={busy} onClick={() => onConvert(lead.id, "fractional")} className="btn-ghost text-xs"><ArrowRightLeft className="h-3.5 w-3.5" />To Fractional</button>
         </div>
       </div>
 

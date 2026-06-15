@@ -12,13 +12,16 @@ import { FileText, FilePlus2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function QuotesPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+type SearchParams = Record<string, string | undefined>;
+
+export default async function QuotesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
   const quotes = await prisma.quote.findMany({ include: { client: true, aircraftOptions: true }, orderBy: { createdAt: "desc" } });
-  const q = (searchParams.q ?? "").toLowerCase();
+  const q = (params.q ?? "").toLowerCase();
   const filtered = quotes.filter((qt) => {
     const name = qt.client ? `${qt.client.firstName} ${qt.client.lastName}`.toLowerCase() : "";
     if (q && !name.includes(q) && !qt.route.toLowerCase().includes(q) && !qt.quoteNumber.toLowerCase().includes(q)) return false;
-    if (searchParams.status && qt.status !== searchParams.status) return false;
+    if (params.status && qt.status !== params.status) return false;
     return true;
   });
 
@@ -30,7 +33,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Recor
 
   return (
     <div>
-      {searchParams.new === "1" && (
+      {params.new === "1" && (
         <ComingSoon message="The quote builder create-flow is coming in a later pass. Existing quotes are fully viewable and actionable." />
       )}
       <PageHeader eyebrow="Charter" title="Quotes" description="Build, send, and track private jet quotes with multiple aircraft options." actions={<Link href="/quotes?new=1" className="btn-primary"><FilePlus2 className="h-4 w-4" />Create Quote</Link>} />

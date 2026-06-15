@@ -18,7 +18,7 @@ jet cards, fractional ownership, aircraft management, aircraft sales, fleet,
 and concierge/lifestyle, plus quotes, trip operations, tasks, documents, and
 executive reporting.
 
-**Stack:** Next.js 14 (App Router) · TypeScript · Tailwind CSS · Prisma ·
+**Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS · Prisma ·
 Recharts. **DB:** SQLite locally (instant demo), **PostgreSQL** in production
 (AWS RDS). All status/category fields are portable `String`s validated in
 `src/lib/constants.ts`, so the schema runs on both engines — switch with
@@ -92,7 +92,8 @@ Implemented automations (`src/lib/automations.ts`):
 - **Local dev must work without AWS credentials.** AWS wrappers degrade to
   mock/no-op when their env vars are absent.
 - Use realistic seeded data (`prisma/seed.ts`).
-- **Run `npm run build` before finalizing.** It must pass with zero TS errors.
+- **Run `npm run lint` and `npm run build` before finalizing.** They must pass
+  with zero TypeScript errors.
 - Match existing code style; keep files organized; don't redesign the app.
 - Don't over-build. Stabilize and finish the MVP before adding new modules.
 
@@ -100,7 +101,8 @@ Implemented automations (`src/lib/automations.ts`):
 
 ## Review Rules
 
-- Verify `npx prisma generate`, the seed, and `npm run build` all pass.
+- Verify `npx prisma generate`, the seed, `npm run lint`, `npm audit --audit-level=moderate`,
+  and `npm run build` all pass.
 - Sweep the main routes (see README) — all should render without errors.
 - Check that scaffolded areas are clearly labeled and don't pretend to work.
 - Flag anything that touches client data, documents, or auth for extra care.

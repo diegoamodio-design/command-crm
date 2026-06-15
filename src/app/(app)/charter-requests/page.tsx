@@ -13,6 +13,8 @@ import { PlaneTakeoff, Users, Dog } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
+type SearchParams = Record<string, string | undefined>;
+
 const WORKFLOW = ["Intake", "Aircraft Match", "Quote", "Contract Payment", "Concierge", "Flight Ready", "Completed"];
 
 function MiniProgress({ status }: { status: string }) {
@@ -27,15 +29,16 @@ function MiniProgress({ status }: { status: string }) {
   );
 }
 
-export default async function CharterRequestsPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+export default async function CharterRequestsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
   const requests = await prisma.charterRequest.findMany({ include: { client: true, assignedUser: true }, orderBy: { departureDateTime: "asc" } });
-  const q = (searchParams.q ?? "").toLowerCase();
+  const q = (params.q ?? "").toLowerCase();
   const filtered = requests.filter((r) => {
     const name = r.client ? `${r.client.firstName} ${r.client.lastName}`.toLowerCase() : "";
     const route = `${r.departureAirport} ${r.arrivalAirport}`.toLowerCase();
     if (q && !name.includes(q) && !route.includes(q)) return false;
-    if (searchParams.status && r.status !== searchParams.status) return false;
-    if (searchParams.urgency && r.urgency !== searchParams.urgency) return false;
+    if (params.status && r.status !== params.status) return false;
+    if (params.urgency && r.urgency !== params.urgency) return false;
     return true;
   });
 
@@ -45,7 +48,7 @@ export default async function CharterRequestsPage({ searchParams }: { searchPara
 
   return (
     <div>
-      {searchParams.new === "1" && (
+      {params.new === "1" && (
         <ComingSoon message="Charter request intake form is coming in a later pass. Existing requests are fully viewable." />
       )}
       <PageHeader eyebrow="Charter" title="Charter Requests" description="From first intake to flight-ready — manage every charter through the operations workflow." actions={<Link href="/charter-requests?new=1" className="btn-primary"><PlaneTakeoff className="h-4 w-4" />New Request</Link>} />

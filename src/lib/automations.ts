@@ -62,6 +62,10 @@ export async function convertQuoteToTrip(quoteId: string) {
     include: { aircraftOptions: true, charterRequest: true },
   });
   if (!quote) return null;
+
+  const existingTrip = await prisma.trip.findFirst({ where: { quoteId: quote.id } });
+  if (existingTrip) return existingTrip;
+
   const selected = quote.aircraftOptions.find((o) => o.selected) ?? quote.aircraftOptions[0];
   const [dep, arr] = quote.route.split("→").map((s) => s.trim());
 

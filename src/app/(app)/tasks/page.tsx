@@ -8,8 +8,10 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 const VIEWS = ["All", "Due Today", "Overdue", "Upcoming", "High Priority", "Completed"] as const;
+type SearchParams = Record<string, string | undefined>;
 
-export default async function TasksPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+export default async function TasksPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
   const [tasksRaw, users] = await Promise.all([
     prisma.task.findMany({ include: { assignedUser: true, relatedClient: true }, orderBy: [{ status: "asc" }, { dueDate: "asc" }] }),
     prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
@@ -17,7 +19,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Record
 
   const { start, end } = todayRange();
   const now = new Date();
-  const view = (searchParams.view as (typeof VIEWS)[number]) ?? "All";
+  const view = (params.view as (typeof VIEWS)[number]) ?? "All";
 
   const matchesView = (t: (typeof tasksRaw)[number]) => {
     switch (view) {
@@ -39,7 +41,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Record
     Completed: tasksRaw.filter((t) => t.status === "Completed").length,
   };
 
-  const q = (searchParams.q ?? "").toLowerCase();
+  const q = (params.q ?? "").toLowerCase();
   const filtered = tasksRaw.filter(matchesView).filter((t) => !q || t.title.toLowerCase().includes(q));
 
   const tasks: TaskRow[] = filtered.map((t) => ({
@@ -72,7 +74,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Record
         ))}
       </div>
 
-      <TasksClient tasks={tasks} users={users.map((u) => ({ id: u.id, name: u.name }))} initialNew={searchParams.new === "1"} />
+      <TasksClient tasks={tasks} users={users.map((u) => ({ id: u.id, name: u.name }))} initialNew={params.new === "1"} />
     </div>
   );
 }

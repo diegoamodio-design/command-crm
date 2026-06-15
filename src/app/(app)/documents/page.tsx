@@ -11,17 +11,20 @@ import { FolderOpen, FileWarning, FileX } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function DocumentsPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+type SearchParams = Record<string, string | undefined>;
+
+export default async function DocumentsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
   const docs = await prisma.document.findMany({
     include: { linkedClient: true, linkedTrip: true, linkedAircraft: true, linkedQuote: true, uploadedBy: true },
     orderBy: { createdAt: "desc" },
   });
 
-  const q = (searchParams.q ?? "").toLowerCase();
+  const q = (params.q ?? "").toLowerCase();
   const filtered = docs.filter((d) => {
     if (q && !d.fileName.toLowerCase().includes(q)) return false;
-    if (searchParams.type && d.type !== searchParams.type) return false;
-    if (searchParams.status && d.status !== searchParams.status) return false;
+    if (params.type && d.type !== params.type) return false;
+    if (params.status && d.status !== params.status) return false;
     return true;
   });
 

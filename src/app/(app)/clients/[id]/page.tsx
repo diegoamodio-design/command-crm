@@ -13,6 +13,11 @@ import { Phone, Mail, FileText, Route, CheckSquare, Crown, MapPin, Plane, Sticky
 
 export const dynamic = "force-dynamic";
 
+type PageProps = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
+};
+
 const TABS = [
   "Overview", "Travel Preferences", "Charter History", "Quotes", "Trips",
   "Jet Card", "Fractional / Ownership", "Concierge", "Documents", "Notes & Activity",
@@ -34,12 +39,10 @@ function KV({ label, value }: { label: string; value: React.ReactNode }) {
 export default async function ClientProfile({
   params,
   searchParams,
-}: {
-  params: { id: string };
-  searchParams: { tab?: string };
-}) {
+}: PageProps) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const c = await prisma.client.findUnique({
-    where: { id: params.id },
+    where: { id },
     include: {
       company: true,
       assignedUser: true,
@@ -58,7 +61,7 @@ export default async function ClientProfile({
 
   if (!c) notFound();
 
-  const activeTab = TABS.find((t) => tabSlug(t) === searchParams.tab) ?? "Overview";
+  const activeTab = TABS.find((t) => tabSlug(t) === query.tab) ?? "Overview";
   const name = `${c.firstName} ${c.lastName}`;
 
   const tripCount = c.trips.length;

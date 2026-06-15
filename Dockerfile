@@ -50,6 +50,6 @@ COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 USER nextjs
 EXPOSE 3000
 
-# Run DB migrations at container start, then launch the server.
-# (Standalone build emits server.js at the app root.)
+# Launch the standalone server. Run `prisma migrate deploy` or `prisma db push`
+# as a release step from an environment that can reach RDS.
 CMD ["node", "server.js"]

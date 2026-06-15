@@ -8,8 +8,8 @@ fractional ownership, aircraft management, aircraft sales, fleet, and
 concierge/lifestyle, with quote building, trip operations, owner relationships,
 tasks, documents, and executive reporting.
 
-> **Status:** MVP, stabilized. Builds clean, all routes render, core workflows
-> work. Authentication, S3 uploads, and SES email are **scaffolded, not yet
+> **Status:** MVP, stabilized. Builds clean on Next.js 16, audit is clean, all
+> main routes render, and core workflows work. Authentication, S3 uploads, and SES email are **scaffolded, not yet
 > enforced/wired** — see [What's scaffolded](#-whats-scaffolded-not-production-ready).
 >
 > **Reviewing or handing off this repo?** Start with **[`HANDOFF.md`](HANDOFF.md)**
@@ -38,7 +38,7 @@ tasks, documents, and executive reporting.
 
 ## 🧱 Tech Stack
 
-Next.js 14 (App Router) · TypeScript · Tailwind CSS · Prisma · Recharts ·
+Next.js 16 (App Router) · TypeScript · Tailwind CSS · Prisma · Recharts ·
 lucide-react. **SQLite** locally, **PostgreSQL** in production.
 
 ### Portable schema (SQLite ⇄ PostgreSQL)
@@ -72,6 +72,7 @@ AWS credentials**.
 | `npm run dev` | Dev server |
 | `npm run build` | Production build (`prisma generate && next build`) |
 | `npm run start` | Run the production build |
+| `npm run lint` | TypeScript validation (`tsc --noEmit`) |
 | `npm run setup` | First-time: generate + push + seed |
 | `npm run db:seed` | (Re)seed demo data |
 | `npm run db:reset` | Force-reset DB and reseed |
@@ -125,6 +126,11 @@ and flips Prisma to PostgreSQL at build time.
 docker build -t legacy-command-crm .
 docker run -p 3000:3000 -e DATABASE_URL="postgresql://..." legacy-command-crm
 ```
+
+For local standalone testing against SQLite, use an absolute SQLite URL:
+`DATABASE_URL="file:/absolute/path/to/prisma/dev.db" node .next/standalone/server.js`.
+The relative demo URL (`file:./dev.db`) is intended for `npm run dev`,
+`npm run setup`, and `npm run build`.
 
 ### 3. AWS App Runner
 1. Push the image to **Amazon ECR**, or point App Runner at this repo with the
@@ -210,8 +216,8 @@ AWS (all optional locally): `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
 - **S3 document upload/download** — wrapper ready; UI not wired; file URLs are
   placeholders.
 - **SES email** — helpers ready; not triggered by any workflow; logs locally.
-- **PostgreSQL/RDS** — schema is portable and validated for Postgres, but full
-  runtime has not been tested in this environment (no local Docker/psql).
+- **PostgreSQL/RDS** — schema is portable and validates for Postgres, but full
+  runtime has not been tested in this environment (Docker is not installed).
 - **Create flows for Charter Requests and Quotes** — list/detail/actions work;
   the "create" buttons show a clear "coming soon" toast (no crash).
 

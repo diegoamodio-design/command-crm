@@ -22,9 +22,10 @@ const TYPE_COLOR: Record<string, string> = {
   "Concierge Deadline": "bg-violet-100 text-violet-700",
 };
 
-export default async function CalendarPage({ searchParams }: { searchParams: { m?: string; view?: string } }) {
-  const offset = Number(searchParams.m ?? 0) || 0;
-  const view = searchParams.view === "agenda" ? "agenda" : "month";
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ m?: string; view?: string }> }) {
+  const params = await searchParams;
+  const offset = Number(params.m ?? 0) || 0;
+  const view = params.view === "agenda" ? "agenda" : "month";
   const base = addMonths(new Date(), offset);
   const monthStart = startOfMonth(base);
   const monthEnd = endOfMonth(base);

@@ -6,6 +6,8 @@ import { LEAD_TYPES, LEAD_SOURCES, LEAD_STAGES, PRIORITIES } from "@/lib/constan
 
 export const dynamic = "force-dynamic";
 
+type SearchParams = Record<string, string | undefined>;
+
 function leadName(l: { client: { firstName: string; lastName: string } | null; contactName: string | null }) {
   return l.client ? `${l.client.firstName} ${l.client.lastName}` : l.contactName ?? "Unnamed Lead";
 }
@@ -13,8 +15,9 @@ function leadName(l: { client: { firstName: string; lastName: string } | null; c
 export default async function LeadsPage({
   searchParams,
 }: {
-  searchParams: Record<string, string | undefined>;
+  searchParams: Promise<SearchParams>;
 }) {
+  const params = await searchParams;
   const [leadsRaw, users] = await Promise.all([
     prisma.lead.findMany({
       include: {
@@ -27,14 +30,14 @@ export default async function LeadsPage({
     prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
   ]);
 
-  const q = (searchParams.q ?? "").toLowerCase();
+  const q = (params.q ?? "").toLowerCase();
   const filtered = leadsRaw.filter((l) => {
     const name = leadName(l).toLowerCase();
     if (q && !name.includes(q) && !(l.routeOrMission ?? "").toLowerCase().includes(q)) return false;
-    if (searchParams.type && l.leadType !== searchParams.type) return false;
-    if (searchParams.source && l.source !== searchParams.source) return false;
-    if (searchParams.stage && l.stage !== searchParams.stage) return false;
-    if (searchParams.priority && l.priority !== searchParams.priority) return false;
+    if (params.type && l.leadType !== params.type) return false;
+    if (params.source && l.source !== params.source) return false;
+    if (params.stage && l.stage !== params.stage) return false;
+    if (params.priority && l.priority !== params.priority) return false;
     return true;
   });
 
@@ -63,7 +66,7 @@ export default async function LeadsPage({
     })),
   }));
 
-  const view = searchParams.view === "table" ? "table" : "board";
+  const view = params.view === "table" ? "table" : "board";
 
   return (
     <div>
@@ -85,7 +88,7 @@ export default async function LeadsPage({
         leads={leads}
         users={users.map((u) => ({ id: u.id, name: u.name }))}
         view={view}
-        initialNew={searchParams.new === "1"}
+        initialNew={params.new === "1"}
       />
     </div>
   );

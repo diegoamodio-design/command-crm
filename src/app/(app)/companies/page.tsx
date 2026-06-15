@@ -9,12 +9,14 @@ import { Building2, Globe } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 type Row = { id: string; name: string; type: string; website: string | null; phone: string | null; clients: number };
+type SearchParams = Record<string, string | undefined>;
 
-export default async function CompaniesPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+export default async function CompaniesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
   const companies = await prisma.company.findMany({ include: { _count: { select: { clients: true } } }, orderBy: { name: "asc" } });
-  const q = (searchParams.q ?? "").toLowerCase();
+  const q = (params.q ?? "").toLowerCase();
   const rows: Row[] = companies
-    .filter((c) => (!q || c.name.toLowerCase().includes(q)) && (!searchParams.type || c.type === searchParams.type))
+    .filter((c) => (!q || c.name.toLowerCase().includes(q)) && (!params.type || c.type === params.type))
     .map((c) => ({ id: c.id, name: c.name, type: c.type, website: c.website, phone: c.phone, clients: c._count.clients }));
 
   const columns: Column<Row>[] = [

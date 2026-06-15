@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+type RouteContext = { params: Promise<{ id: string }> };
+
+export async function PATCH(req: Request, { params }: RouteContext) {
   try {
+    const { id } = await params;
     const body = await req.json();
     const item = await prisma.tripChecklistItem.update({
-      where: { id: params.id },
+      where: { id },
       data: { completed: !!body.completed },
     });
     return NextResponse.json({ item });

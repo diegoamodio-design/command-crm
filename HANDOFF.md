@@ -24,7 +24,7 @@ is only scaffolded.** Read this first. See also `AGENTS.md` (working rules) and
 
 ## 2. Tech Stack
 
-- **Next.js:** 14.2.18 (App Router)
+- **Next.js:** 16.2.9 (App Router)
 - **Language:** TypeScript (strict)
 - **Styling:** Tailwind CSS 3 (custom luxury design tokens in `tailwind.config.ts`)
 - **ORM:** Prisma 5.22
@@ -33,7 +33,7 @@ is only scaffolded.** Read this first. See also `AGENTS.md` (working rules) and
 - **Charts:** Recharts 2
 - **Other packages:** lucide-react (icons), date-fns, clsx + tailwind-merge,
   `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `@aws-sdk/client-ses`
-- **Node:** pinned to 20 LTS via `.nvmrc` + `package.json` engines (`>=20`)
+- **Node:** pinned to 20 LTS via `.nvmrc` + `package.json` engines (`>=20.9`)
 
 **Portability:** all status/category fields are stored as portable `String`s
 (validated in `src/lib/constants.ts`), so the same schema runs on SQLite and
@@ -48,6 +48,7 @@ npm install
 npx prisma generate
 npm run db:seed          # (first time: npm run setup = generate + push + seed)
 npm run dev              # http://localhost:3000
+npm run lint             # TypeScript validation
 npm run build            # production build — must pass before handoff
 ```
 
@@ -108,6 +109,7 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 
 ## 6. What Is Fully Working
 
+- `npm audit --audit-level=moderate` passes with **zero vulnerabilities**.
 - Production build (`npm run build`) passes with **zero TypeScript errors**;
   all 26 pages compile.
 - Prisma generate + `db:seed` populate a realistic dataset (8 users, 20
@@ -119,8 +121,8 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
   client/charter/sales/fractional — all via API, verified.
 - **Clients:** create + 10-tab profile (overview, travel prefs, charter,
   quotes, trips, jet card, fractional, concierge, documents, activity).
-- **Quotes:** status transitions (Sent/Viewed/Approved/Declined) + **convert to
-  trip**, with aircraft options and cost breakdown.
+- **Quotes:** status transitions (Sent/Viewed/Approved/Declined) + **idempotent
+  convert-to-trip**, with aircraft options and cost breakdown.
 - **Trips:** interactive checklist toggles, service-status controls, manifest.
 - **Concierge:** status board with live status changes.
 - **Tasks:** saved views, toggle complete, create, delete.
@@ -138,7 +140,7 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 | **Cognito** | `src/lib/auth/cognito.ts` — config + Hosted UI URL helpers only; `verifyIdToken` intentionally throws. |
 | **S3 uploads/downloads** | `src/lib/aws/s3.ts` — pre-signed URL helpers ready, **not wired into the Documents UI**; returns mock URLs locally. |
 | **SES email** | `src/lib/aws/ses.ts` — send + templated helpers ready, **not triggered by any workflow**; logs instead of sending locally. |
-| **PostgreSQL / RDS** | Schema **validated** against the postgres provider, but **no live runtime test** (no Docker/psql in this environment). |
+| **PostgreSQL / RDS** | Schema **validated** against the postgres provider, but **no live runtime test** (Docker is not installed in this environment). |
 | **App Runner / Fargate** | Dockerfile + compose provided; **not built or deployed** here. |
 | **Document upload/download** | UI shows metadata + statuses only; no file transfer yet. |
 | **Real email sending** | None — see SES above. |
@@ -170,14 +172,15 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 ## 9. Known Risks (honest)
 
 - **SQLite → PostgreSQL:** schema is portable and **validated** for Postgres,
-  but the production DB path has **not been runtime-verified** (no Docker/psql
+  but the production DB path has **not been runtime-verified** (Docker is not
   available here). First RDS bring-up should run `db:use-postgres` →
   `prisma db push` → `db:seed` → `build` and watch for engine/SSL issues.
 - **Auth/security:** **NOT production-ready.** No auth is enforced; all routes
   and APIs are public. Do not expose to the internet before Cognito + route
   protection land. Handles sensitive data (PII, passports/IDs, invoices, notes).
-- **AWS deployment:** **NOT complete.** Dockerfile/compose are provided but the
-  image has not been built/deployed; App Runner/RDS/S3/Cognito/SES are unconfigured.
+- **AWS deployment:** **NOT complete.** Dockerfile/compose are provided and the
+  empty `public/` directory is tracked for standalone builds, but the image has
+  not been built/deployed; App Runner/RDS/S3/Cognito/SES are unconfigured.
 - **Document storage:** S3 not wired; document file URLs are placeholders.
 - **Email sending:** SES not wired; no email is actually sent.
 - **Incomplete CRUD/forms:** Charter Request and Quote **create** flows are not
@@ -235,9 +238,10 @@ Step-by-step setup notes are in `README.md` → "Production Deployment — AWS".
 BUILD_STATUS:          PASS
 SEED_STATUS:           PASS
 PRISMA_STATUS:         PASS
+AUDIT_STATUS:          PASS   (0 vulnerabilities at moderate+)
 ROUTE_SWEEP_STATUS:    PASS   (all routes 200, no runtime errors; /fractional-ownership 307→/fractional)
-POSTGRES_STATUS:       NOT FULLY TESTED   (schema validates against postgresql provider; no live DB runtime test — no Docker/psql in env)
-AWS_READY_STATUS:      PARTIAL   (scaffolded: Dockerfile, env, S3/SES/Cognito wrappers, RDS path; not deployed/wired)
+POSTGRES_STATUS:       SCHEMA VALIDATED ONLY   (no live DB runtime test — Docker unavailable)
+AWS_READY_STATUS:      PARTIAL   (Dockerfile, env, S3/SES/Cognito wrappers, RDS path; not deployed/wired)
 CODEX_READY:           YES
 ANTIGRAVITY_READY:     YES
 ```

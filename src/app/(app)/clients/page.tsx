@@ -11,6 +11,8 @@ import { formatCurrency, formatDate, cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+type SearchParams = Record<string, string | undefined>;
+
 const SAVED_VIEWS = [
   { label: "All Clients", params: {} },
   { label: "VIP Clients", params: { status: "VIP" } },
@@ -39,22 +41,23 @@ type Row = {
 export default async function ClientsPage({
   searchParams,
 }: {
-  searchParams: Record<string, string | undefined>;
+  searchParams: Promise<SearchParams>;
 }) {
+  const params = await searchParams;
   const [clientsRaw, companies, users] = await Promise.all([
     prisma.client.findMany({ include: { company: true, assignedUser: true }, orderBy: { lastName: "asc" } }),
     prisma.company.findMany({ orderBy: { name: "asc" } }),
     prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
   ]);
 
-  const q = (searchParams.q ?? "").toLowerCase();
+  const q = (params.q ?? "").toLowerCase();
   const now = new Date();
   const filtered = clientsRaw.filter((c) => {
     const name = `${c.firstName} ${c.lastName}`.toLowerCase();
     if (q && !name.includes(q) && !(c.company?.name ?? "").toLowerCase().includes(q) && !(c.homeAirport ?? "").toLowerCase().includes(q)) return false;
-    if (searchParams.type && c.clientType !== searchParams.type) return false;
-    if (searchParams.status && c.status !== searchParams.status) return false;
-    if (searchParams.followup === "due" && !(c.nextFollowUpAt && c.nextFollowUpAt < now)) return false;
+    if (params.type && c.clientType !== params.type) return false;
+    if (params.status && c.status !== params.status) return false;
+    if (params.followup === "due" && !(c.nextFollowUpAt && c.nextFollowUpAt < now)) return false;
     return true;
   });
 
@@ -104,9 +107,9 @@ export default async function ClientsPage({
   ];
 
   const activeView = JSON.stringify({
-    status: searchParams.status,
-    type: searchParams.type,
-    followup: searchParams.followup,
+    status: params.status,
+    type: params.type,
+    followup: params.followup,
   });
 
   return (
@@ -115,7 +118,7 @@ export default async function ClientsPage({
         eyebrow="Pipeline"
         title="Clients"
         description="Owners, members, and prospects — every relationship in one discreet place."
-        actions={<NewClientButton companies={companies.map((c) => ({ id: c.id, name: c.name }))} users={users.map((u) => ({ id: u.id, name: u.name }))} initialOpen={searchParams.new === "1"} />}
+        actions={<NewClientButton companies={companies.map((c) => ({ id: c.id, name: c.name }))} users={users.map((u) => ({ id: u.id, name: u.name }))} initialOpen={params.new === "1"} />}
       />
 
       {/* Saved views */}

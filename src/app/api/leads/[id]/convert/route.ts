@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-// Convert a lead to a downstream record: client | charter | sales | jetcard
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+type RouteContext = { params: Promise<{ id: string }> };
+
+// Convert a lead to a downstream record: client | charter | sales | fractional
+export async function POST(req: Request, { params }: RouteContext) {
   try {
+    const { id } = await params;
     const { to } = await req.json();
-    const lead = await prisma.lead.findUnique({ where: { id: params.id }, include: { client: true } });
+    const target = to === "jetcard" ? "fractional" : to;
+    const lead = await prisma.lead.findUnique({ where: { id }, include: { client: true } });
     if (!lead) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     let clientId = lead.clientId;
@@ -31,7 +35,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
     let redirect = `/clients/${clientId}`;
 
-    if (to === "charter") {
+    if (target === "charter") {
       const [dep, arr] = (lead.routeOrMission ?? "TBD → TBD").split("→").map((s) => s.trim());
       const cr = await prisma.charterRequest.create({
         data: {
@@ -50,7 +54,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       });
       redirect = `/charter-requests`;
       void cr;
-    } else if (to === "sales") {
+    } else if (target === "sales") {
       await prisma.aircraftSalesDeal.create({
         data: {
           clientId,
@@ -63,7 +67,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         },
       });
       redirect = `/aircraft-sales`;
-    } else if (to === "jetcard") {
+    } else if (target === "fractional") {
       await prisma.fractionalOwnershipOpportunity.create({
         data: {
           clientId,
@@ -81,7 +85,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     // mark lead won
     await prisma.lead.update({ where: { id: lead.id }, data: { stage: "Won" } });
     await prisma.leadActivity.create({
-      data: { leadId: lead.id, userId: lead.assignedUserId, type: "Stage Change", summary: `Converted to ${to}.` },
+      data: { leadId: lead.id, userId: lead.assignedUserId, type: "Stage Change", summary: `Converted to ${target}.` },
     });
 
     return NextResponse.json({ ok: true, redirect, clientId });

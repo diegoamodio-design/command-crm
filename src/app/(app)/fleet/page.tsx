@@ -9,13 +9,16 @@ import { Plane, CheckCircle2, Wrench } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function FleetPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+type SearchParams = Record<string, string | undefined>;
+
+export default async function FleetPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
   const aircraft = await prisma.aircraft.findMany({ orderBy: { model: "asc" } });
-  const q = (searchParams.q ?? "").toLowerCase();
+  const q = (params.q ?? "").toLowerCase();
   const filtered = aircraft.filter((a) => {
     if (q && !a.model.toLowerCase().includes(q) && !a.tailNumber.toLowerCase().includes(q)) return false;
-    if (searchParams.category && a.category !== searchParams.category) return false;
-    if (searchParams.availability && a.availabilityStatus !== searchParams.availability) return false;
+    if (params.category && a.category !== params.category) return false;
+    if (params.availability && a.availabilityStatus !== params.availability) return false;
     return true;
   });
 
