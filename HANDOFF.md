@@ -1,0 +1,255 @@
+# Legacy Command CRM — Agent Handoff
+
+This document orients another AI coding/review agent (Codex, Antigravity, or a
+future Claude session) to the project. It is **honest about what works and what
+is only scaffolded.** Read this first. See also `AGENTS.md` (working rules) and
+`README.md` (full setup + AWS notes).
+
+---
+
+## 1. Project Overview
+
+- **Name:** Legacy Command CRM
+- **Purpose:** A custom internal CRM for **Legacy Aviation Group**, a luxury
+  private aviation company. It is a **private aviation operating system**, not a
+  generic SaaS CRM.
+- **Core business areas:** Charter, Clients, Companies, Quotes, Trips, Fleet,
+  Aircraft Management, Jet Cards, Fractional Ownership, Aircraft Sales,
+  Concierge, Tasks, Documents, Reports.
+- **Design direction:** Premium, calm, discreet, executive-level. Dark charcoal
+  sidebar, warm ivory content, deep navy + champagne/gold accents, elegant
+  serif (Fraunces) + sans (Inter) typography, aviation-specific language.
+
+---
+
+## 2. Tech Stack
+
+- **Next.js:** 14.2.18 (App Router)
+- **Language:** TypeScript (strict)
+- **Styling:** Tailwind CSS 3 (custom luxury design tokens in `tailwind.config.ts`)
+- **ORM:** Prisma 5.22
+- **Local database:** SQLite (`prisma/dev.db`) — zero-config instant demo
+- **Production database (intended):** PostgreSQL on **Amazon RDS**
+- **Charts:** Recharts 2
+- **Other packages:** lucide-react (icons), date-fns, clsx + tailwind-merge,
+  `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `@aws-sdk/client-ses`
+- **Node:** pinned to 20 LTS via `.nvmrc` + `package.json` engines (`>=20`)
+
+**Portability:** all status/category fields are stored as portable `String`s
+(validated in `src/lib/constants.ts`), so the same schema runs on SQLite and
+PostgreSQL. Switch with `npm run db:use-postgres` / `npm run db:use-sqlite`.
+
+---
+
+## 3. How to Run Locally
+
+```bash
+npm install
+npx prisma generate
+npm run db:seed          # (first time: npm run setup = generate + push + seed)
+npm run dev              # http://localhost:3000
+npm run build            # production build — must pass before handoff
+```
+
+The app runs **without any AWS credentials**. Login is at `/login` (demo users).
+
+---
+
+## 4. Important Routes
+
+| Route | Notes |
+|-------|-------|
+| `/` | Dashboard — "Legacy Command Center" (live metrics) |
+| `/login` | Scaffolded auth (demo users; no real session) |
+| `/leads` | Kanban + table, CRUD, convert |
+| `/clients` (+ `/clients/[id]`) | List + 10-tab profile |
+| `/companies` | List |
+| `/charter-requests` | List + workflow status (create = coming soon) |
+| `/quotes` (+ `/quotes/[id]`) | List + builder/detail + actions (create = coming soon) |
+| `/trips` (+ `/trips/[id]`) | List + ops checklist |
+| `/fleet` (+ `/fleet/[id]`) | Cards by category + detail |
+| `/tasks` | Saved views, toggle, create |
+| `/documents` | List + status |
+| `/reports` | Executive charts |
+| `/aircraft-management` | Owner accounts |
+| `/jet-cards` | Memberships + alerts |
+| `/fractional-ownership` | **307-redirects to `/fractional`** (canonical) |
+| `/aircraft-sales` | Pipeline board |
+| `/concierge` | Status board |
+| `/calendar` | Month + agenda |
+| `/settings` | Team, reference data, automation rules (display) |
+
+---
+
+## 5. Important Files & Folders
+
+| Path | What it is |
+|------|------------|
+| `prisma/schema.prisma` | 25+ models, portable `String` enums, datasource provider |
+| `prisma/seed.ts` | Realistic demo data seeder |
+| `scripts/set-db-provider.mjs` | Switch Prisma provider sqlite⇄postgresql |
+| `src/app/(app)/` | Authenticated shell (sidebar + topbar) + all sections |
+| `src/app/login/` | Scaffolded login (no shell) |
+| `src/app/api/` | Route handlers (CRUD + automation triggers) |
+| `src/components/` | `layout/`, `ui/`, `charts/`, feature components |
+| `src/lib/prisma.ts` | Prisma client singleton |
+| `src/lib/constants.ts` | Source of truth for enum values + badge styling |
+| `src/lib/automations.ts` | Workflow automations (Part 18) |
+| `src/lib/env.ts` | Type-safe env access; never throws; `is*Configured()` |
+| `src/lib/aws/s3.ts` | S3 document storage wrapper (scaffold, graceful fallback) |
+| `src/lib/aws/ses.ts` | SES email wrapper (scaffold, logs locally) |
+| `src/lib/auth/cognito.ts` | Cognito auth **scaffold** (not enforced) |
+| `README.md` | Setup + AWS deployment notes |
+| `AGENTS.md` | Operating rules for agents |
+| `.env.example` | All env vars (core + AWS) |
+| `Dockerfile` / `docker-compose.yml` / `.dockerignore` | Container + local Postgres |
+
+---
+
+## 6. What Is Fully Working
+
+- Production build (`npm run build`) passes with **zero TypeScript errors**;
+  all 26 pages compile.
+- Prisma generate + `db:seed` populate a realistic dataset (8 users, 20
+  companies, 80 clients, 60 leads, 35 charter requests, 30 quotes, 25 trips, 20
+  aircraft, jet cards, fractional + sales deals, concierge, 120 tasks, 80
+  documents, 200 notes, 70 invoices).
+- **All routes render with no runtime errors** (full sweep below in §13).
+- **Leads:** create, edit, delete, stage change, add note, convert to
+  client/charter/sales/fractional — all via API, verified.
+- **Clients:** create + 10-tab profile (overview, travel prefs, charter,
+  quotes, trips, jet card, fractional, concierge, documents, activity).
+- **Quotes:** status transitions (Sent/Viewed/Approved/Declined) + **convert to
+  trip**, with aircraft options and cost breakdown.
+- **Trips:** interactive checklist toggles, service-status controls, manifest.
+- **Concierge:** status board with live status changes.
+- **Tasks:** saved views, toggle complete, create, delete.
+- **Dashboard, Reports:** metrics/charts computed from seeded data.
+- **Automations (verified):** new lead → follow-up task; quote approved →
+  trip + 10 checklist items; (also: new quote → task, trip completed → task).
+
+---
+
+## 7. What Is Scaffolded Only (NOT production-ready)
+
+| Area | Status |
+|------|--------|
+| **Authentication** | `/login` is a demo door; **no session enforcement; every route is public.** |
+| **Cognito** | `src/lib/auth/cognito.ts` — config + Hosted UI URL helpers only; `verifyIdToken` intentionally throws. |
+| **S3 uploads/downloads** | `src/lib/aws/s3.ts` — pre-signed URL helpers ready, **not wired into the Documents UI**; returns mock URLs locally. |
+| **SES email** | `src/lib/aws/ses.ts` — send + templated helpers ready, **not triggered by any workflow**; logs instead of sending locally. |
+| **PostgreSQL / RDS** | Schema **validated** against the postgres provider, but **no live runtime test** (no Docker/psql in this environment). |
+| **App Runner / Fargate** | Dockerfile + compose provided; **not built or deployed** here. |
+| **Document upload/download** | UI shows metadata + statuses only; no file transfer yet. |
+| **Real email sending** | None — see SES above. |
+| **Payment / invoicing** | `Invoice` model + read views only; no payment processing. |
+| **Advanced automations** | `runAlertScan()` exists but is **not scheduled** (wire to EventBridge+Lambda later). |
+| **Create flows for Charter Requests & Quotes** | "create" buttons show a clear "coming soon" toast (safe no-op, not a crash). |
+| **Settings** | Display/reference only (toggles are visual, not persisted). |
+
+---
+
+## 8. Verified Workflows
+
+| Workflow | Result |
+|----------|--------|
+| Create lead | ✅ Works (API 201) |
+| Lead creates follow-up task | ✅ Auto-task generated (verified in DB) |
+| Change lead stage | ✅ Works (logs activity) |
+| Open client profile | ✅ Works (all 10 tabs render) |
+| View client travel preferences / quotes / trips / docs / activity | ✅ Works |
+| Approve quote | ✅ Works (status → Approved) |
+| Convert approved quote to trip | ✅ Works (returns trip; redirect) |
+| Trip checklist generation | ✅ 10 items created on conversion |
+| Complete checklist item | ✅ Toggle persists |
+| Dashboard metrics | ✅ Computed from seed |
+| Seed data loading | ✅ Works |
+
+---
+
+## 9. Known Risks (honest)
+
+- **SQLite → PostgreSQL:** schema is portable and **validated** for Postgres,
+  but the production DB path has **not been runtime-verified** (no Docker/psql
+  available here). First RDS bring-up should run `db:use-postgres` →
+  `prisma db push` → `db:seed` → `build` and watch for engine/SSL issues.
+- **Auth/security:** **NOT production-ready.** No auth is enforced; all routes
+  and APIs are public. Do not expose to the internet before Cognito + route
+  protection land. Handles sensitive data (PII, passports/IDs, invoices, notes).
+- **AWS deployment:** **NOT complete.** Dockerfile/compose are provided but the
+  image has not been built/deployed; App Runner/RDS/S3/Cognito/SES are unconfigured.
+- **Document storage:** S3 not wired; document file URLs are placeholders.
+- **Email sending:** SES not wired; no email is actually sent.
+- **Incomplete CRUD/forms:** Charter Request and Quote **create** flows are not
+  built (safe "coming soon" toast). All other core entities have working CRUD.
+
+---
+
+## 10. AWS Production Direction
+
+- **Compute:** AWS App Runner first; ECS Fargate later (same Docker image).
+- **Database:** Amazon RDS PostgreSQL (keep relational — do NOT use DynamoDB).
+- **Files:** Amazon S3 (pre-signed URLs); metadata stays in Postgres.
+- **Auth:** Amazon Cognito (User Pool + App Client) + route protection.
+- **Email:** Amazon SES (quote/follow-up/notification).
+- **Secrets:** AWS Secrets Manager → injected env vars (prefer IAM task role).
+- **Logs/metrics:** Amazon CloudWatch.
+- **Scheduled jobs (later):** EventBridge + Lambda running `runAlertScan()`.
+
+Step-by-step setup notes are in `README.md` → "Production Deployment — AWS".
+
+---
+
+## 11. Instructions for Codex (senior engineer QA)
+
+- **Do not redesign the app. Do not rebuild from scratch.**
+- First run: `npm install` → `npx prisma generate` → `npm run db:seed` →
+  `npm run build`. Confirm all pass.
+- Review for: broken routes, TypeScript errors, Prisma issues, seed issues,
+  AWS wiring blockers, security risks, and any fake/crashing buttons.
+- Validate the PostgreSQL path: `npm run db:use-postgres`, point `DATABASE_URL`
+  at a Postgres instance (or `docker compose up -d db`), `prisma db push`,
+  `db:seed`, `build`. Report results. Then `npm run db:use-sqlite`.
+- Finish/replace scaffolds where appropriate (auth, S3 wiring, SES wiring) —
+  but make **minimal, safe fixes**; keep the MVP stable.
+- **Always run `npm run build` after changes.** Don't touch the UI design.
+
+---
+
+## 12. Instructions for Antigravity (product/UX workflow QA)
+
+- **Do not rewrite the app.** Run/open it and test the experience.
+- Walk the primary workflow:
+  `Lead → (Charter Request) → Quote → Approve → Convert to Trip → Checklist →
+  Post-flight follow-up`, plus client profiles, fleet, dashboard, reports.
+- Produce a **prioritized product QA report** focused on: usability, dead ends,
+  confusing states, empty/loading states, the premium private-aviation feel,
+  and workflow clarity.
+- Note where "coming soon" gaps (charter/quote create) hurt the flow.
+
+---
+
+## 13. Final Status
+
+```
+BUILD_STATUS:          PASS
+SEED_STATUS:           PASS
+PRISMA_STATUS:         PASS
+ROUTE_SWEEP_STATUS:    PASS   (all routes 200, no runtime errors; /fractional-ownership 307→/fractional)
+POSTGRES_STATUS:       NOT FULLY TESTED   (schema validates against postgresql provider; no live DB runtime test — no Docker/psql in env)
+AWS_READY_STATUS:      PARTIAL   (scaffolded: Dockerfile, env, S3/SES/Cognito wrappers, RDS path; not deployed/wired)
+CODEX_READY:           YES
+ANTIGRAVITY_READY:     YES
+```
+
+**CODEX_READY: YES** — build passes, Prisma generates, seed runs, all main
+routes render, repo is committed, README + AGENTS + HANDOFF + .env.example
+exist, no known crash-level bugs. → *Send this repo to Codex for senior
+engineer QA.*
+
+**ANTIGRAVITY_READY: YES** — app runs locally, the main workflow is testable,
+and all UI pages render. → *After Codex review/fixes, send to Antigravity for
+product workflow QA.*
+
+> Reminder: "ready for QA" ≠ "production-ready." Auth, PostgreSQL runtime, S3,
+> SES, and AWS deployment are **not** complete (see §7 and §9).

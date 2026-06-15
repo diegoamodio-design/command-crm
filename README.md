@@ -2,170 +2,236 @@
 
 **The private aviation operating system for Legacy Aviation Group.**
 
-A purpose-built internal CRM for a luxury private jet company — not a generic sales CRM. It covers the business as it actually runs: charter, jet cards, fractional ownership, aircraft management, aircraft sales, fleet, and concierge/lifestyle, with quote building, trip operations, owner relationships, tasks, documents, and executive reporting.
+A purpose-built internal CRM for a luxury private jet company — not a generic
+sales CRM. It covers the business as it actually runs: charter, jet cards,
+fractional ownership, aircraft management, aircraft sales, fleet, and
+concierge/lifestyle, with quote building, trip operations, owner relationships,
+tasks, documents, and executive reporting.
 
-Inspired by the concept in *"Your CRM Sucks, Build One With Claude Code."*
+> **Status:** MVP, stabilized. Builds clean, all routes render, core workflows
+> work. Authentication, S3 uploads, and SES email are **scaffolded, not yet
+> enforced/wired** — see [What's scaffolded](#-whats-scaffolded-not-production-ready).
+>
+> **Reviewing or handing off this repo?** Start with **[`HANDOFF.md`](HANDOFF.md)**
+> (status, verified workflows, risks, Codex/Antigravity instructions) and
+> **[`AGENTS.md`](AGENTS.md)** (working rules).
 
 ---
 
 ## ✨ Highlights
 
-- **18 functional sections** — Dashboard, Leads, Clients, Companies, Charter Requests, Quotes, Trips, Fleet, Aircraft Management, Jet Cards, Fractional, Aircraft Sales, Concierge, Tasks, Calendar, Documents, Reports, Settings.
-- **Real CRUD** — create/edit/delete leads, clients, tasks; quote status transitions; trip operations; concierge board; notes & activity timelines.
-- **Kanban + table views** for the lead pipeline; status boards for fractional, sales, and concierge.
-- **Quote builder** with multiple aircraft options, cost breakdown, and one-click **convert-to-trip**.
-- **Trip operations** with interactive checklist, service statuses, and passenger manifest.
-- **Workflow automations** — new leads auto-create follow-up tasks, approved quotes generate trips with checklists, completed trips create post-flight follow-ups, plus a scan for jet-card / maintenance / document / owner-report alerts.
-- **Executive reports** with revenue, pipeline, conversion, utilization, and team charts (Recharts).
-- **Premium, discreet design** — charcoal sidebar, warm ivory content, deep navy + champagne gold accents, elegant serif/sans typography.
-- **Realistic seeded data** — 8 users, 20 companies, 80 clients, 60 leads, 35 charter requests, 30 quotes, 25 trips, 20 aircraft, jet cards, fractional & sales deals, concierge, 120 tasks, 80 documents, 200 notes, and more.
+- **18 sections** — Dashboard, Leads, Clients, Companies, Charter Requests,
+  Quotes, Trips, Fleet, Aircraft Management, Jet Cards, Fractional, Aircraft
+  Sales, Concierge, Tasks, Calendar, Documents, Reports, Settings.
+- **Real CRUD** — leads (create/edit/delete/convert), clients, tasks; quote
+  status transitions + convert-to-trip; trip ops checklist; concierge board;
+  notes & activity timelines.
+- **Workflow automations** — new lead → follow-up task; approved quote → trip +
+  checklist; trip completed → post-flight task; alert scan for jet-card /
+  maintenance / document / owner-report.
+- **Executive reports** (Recharts) and a premium, discreet design system.
+- **Realistic seeded data** — 8 users, 20 companies, 80 clients, 60 leads,
+  30 quotes, 25 trips, 20 aircraft, jet cards, deals, concierge, 120 tasks,
+  80 documents, 200 notes, invoices.
 
 ---
 
 ## 🧱 Tech Stack
 
-| Layer | Choice |
-|------|--------|
-| Framework | **Next.js 14** (App Router) |
-| Language | **TypeScript** |
-| Styling | **Tailwind CSS** (custom luxury design system) |
-| ORM | **Prisma** |
-| Database | **SQLite** (local) → **PostgreSQL** (production) |
-| Charts | **Recharts** |
-| Icons | **lucide-react** |
+Next.js 14 (App Router) · TypeScript · Tailwind CSS · Prisma · Recharts ·
+lucide-react. **SQLite** locally, **PostgreSQL** in production.
 
-### Why SQLite locally, PostgreSQL in production
-So the project runs **instantly with zero setup** (no Docker/Postgres needed to demo), every status/category field is stored as a **portable `String`** (validated via `src/lib/constants.ts`) rather than a native DB enum. That means switching to PostgreSQL for Railway/Vercel is a **one-line provider change** — no schema rewrite, no migration surprises. See [Deployment](#-deployment).
-
----
-
-## 🚀 Getting Started (local)
+### Portable schema (SQLite ⇄ PostgreSQL)
+Every status/category field is a portable `String` validated in
+`src/lib/constants.ts` (not a native DB enum), so the **same** schema runs on
+both engines. Switch the datasource provider with a script:
 
 ```bash
-# 1. Install dependencies
-npm install
-
-# 2. Create your env file
-cp .env.example .env        # defaults to SQLite — nothing else needed
-
-# 3. Set up the database + generate client + seed demo data
-npm run setup               # = prisma generate && prisma db push && seed
-
-# 4. Run the dev server
-npm run dev
+npm run db:use-postgres   # provider = "postgresql"
+npm run db:use-sqlite     # provider = "sqlite"  (default for local demo)
 ```
 
-Open **http://localhost:3000** → you land on the **Legacy Command Center** dashboard.
-A scaffolded login lives at **/login** with clickable demo users.
+---
+
+## 🚀 Local Development (instant, SQLite)
+
+```bash
+npm install
+cp .env.example .env        # defaults to SQLite — no AWS needed
+npm run setup               # prisma generate + db push + seed
+npm run dev                 # http://localhost:3000
+```
+
+Lands on the **Legacy Command Center** dashboard. A scaffolded login is at
+`/login` (demo users; no real session yet). The app runs fully **without any
+AWS credentials**.
 
 ### Scripts
-
 | Script | Description |
 |--------|-------------|
-| `npm run dev` | Start the dev server |
+| `npm run dev` | Dev server |
 | `npm run build` | Production build (`prisma generate && next build`) |
 | `npm run start` | Run the production build |
-| `npm run setup` | Generate client, push schema, seed (first-time setup) |
-| `npm run db:push` | Push the Prisma schema to the database |
-| `npm run db:seed` | Seed/reset demo data |
-| `npm run db:reset` | Force-reset the DB and reseed |
+| `npm run setup` | First-time: generate + push + seed |
+| `npm run db:seed` | (Re)seed demo data |
+| `npm run db:reset` | Force-reset DB and reseed |
+| `npm run db:use-postgres` / `db:use-sqlite` | Switch Prisma provider |
 
 ---
 
-## ☁️ Deployment (Railway / Vercel + PostgreSQL)
+## ☁️ Production Deployment — AWS (primary target)
 
-1. **Provision a PostgreSQL database** (Railway plugin, Neon, Supabase, Vercel Postgres, etc.).
-2. **Switch the Prisma provider** in `prisma/schema.prisma`:
-   ```prisma
-   datasource db {
-     provider = "postgresql"   // was "sqlite"
-     url      = env("DATABASE_URL")
-   }
-   ```
-3. **Set the `DATABASE_URL`** environment variable to your Postgres connection string.
-4. **Build & migrate:**
+Target architecture:
+
+| Concern | Service |
+|--------|---------|
+| Compute | **AWS App Runner** (first) → **ECS Fargate** (later) |
+| Database | **Amazon RDS PostgreSQL** |
+| Files | **Amazon S3** (pre-signed URLs) |
+| Auth | **Amazon Cognito** |
+| Email | **Amazon SES** |
+| Secrets | **AWS Secrets Manager** |
+| Logs/metrics | **Amazon CloudWatch** |
+| Scheduled jobs (later) | **EventBridge + Lambda** |
+
+> Keep PostgreSQL. This is relational data (clients, companies, leads, charter
+> requests, quotes, trips, aircraft, tasks, documents, jet cards, management
+> accounts, invoices, notes). **Do not move to DynamoDB.**
+
+### 1. Amazon RDS (PostgreSQL)
+1. Create an RDS PostgreSQL instance (start `db.t4g.micro`), DB name
+   `legacy_command`, in private subnets.
+2. Security group: allow `5432` only from the App Runner/Fargate VPC connector
+   (and your IP temporarily for `db push`).
+3. Connection string:
+   `postgresql://USER:PASSWORD@HOST:5432/legacy_command?schema=public`
+4. Initialize the schema (from a machine that can reach RDS):
    ```bash
-   npx prisma db push      # create tables
-   npm run db:seed         # optional: load demo data
-   npm run build
+   npm run db:use-postgres
+   export DATABASE_URL="postgresql://...rds.amazonaws.com:5432/legacy_command?schema=public"
+   npx prisma db push      # or: npx prisma migrate deploy (see below)
+   npm run db:seed          # optional demo data
    ```
-   On Vercel, the `build` script runs `prisma generate` automatically (also wired via `postinstall`).
 
-> Because all enum-like fields are portable `String`s, **no model changes are required** when moving from SQLite to PostgreSQL.
+**Migrations:** for repeatable production schema changes, generate a migration
+once (`npx prisma migrate dev --name init` against a dev Postgres), commit
+`prisma/migrations/`, and run `npx prisma migrate deploy` as a release step.
 
-### Environment variables
+### 2. Docker image (App Runner / Fargate)
+A multi-stage `Dockerfile` is included; it uses Next.js **standalone** output
+and flips Prisma to PostgreSQL at build time.
 
+```bash
+docker build -t legacy-command-crm .
+docker run -p 3000:3000 -e DATABASE_URL="postgresql://..." legacy-command-crm
 ```
-DATABASE_URL          # SQLite: file:./dev.db   |   Postgres: postgresql://...
-NEXT_PUBLIC_APP_NAME   # "Legacy Command CRM"
+
+### 3. AWS App Runner
+1. Push the image to **Amazon ECR**, or point App Runner at this repo with the
+   included Dockerfile.
+2. Port: **3000**. Health check path: `/`.
+3. Add a **VPC connector** so App Runner can reach RDS in private subnets.
+4. Set environment variables (from Secrets Manager) — see `.env.example`.
+5. Deploy. ECS Fargate is the later "advanced" option using the same image.
+
+### 4. Amazon S3 (documents)
+1. Create a **private** bucket (e.g. `legacy-command-documents`); block public
+   access; set `S3_BUCKET_NAME` and `S3_DOCUMENTS_PREFIX`.
+2. Grant the task role least-privilege `s3:GetObject/PutObject/DeleteObject` on
+   `arn:aws:s3:::<bucket>/documents/*`.
+3. Document **metadata** stays in PostgreSQL (`Document` model); **files** go to
+   S3 via pre-signed URLs (`src/lib/aws/s3.ts`). *(Wrapper ready; UI wiring is a
+   later pass — currently document file URLs are placeholders.)*
+
+### 5. Amazon Cognito (auth)
+1. Create a **User Pool** + **App Client**; set `COGNITO_*` vars.
+2. Auth is **not enforced yet** — see `src/lib/auth/cognito.ts` for the exact
+   next steps (add Auth.js Cognito provider + `middleware.ts` to protect the
+   `(app)` route group + verify ID tokens via JWKS).
+
+### 6. Amazon SES (email)
+1. Verify a sending domain/address; set `SES_FROM_EMAIL`; move out of sandbox
+   for production.
+2. Helpers for quote/follow-up/notification emails are in `src/lib/aws/ses.ts`.
+   *(Ready; not yet wired into workflows — local dev logs instead of sending.)*
+
+### 7. AWS Secrets Manager
+Store `DATABASE_URL` and any AWS keys as secrets; inject them as env vars into
+App Runner/Fargate. Prefer an **IAM task role** over static access keys — leave
+`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` blank and the SDK uses the role.
+
+### 8. CloudWatch
+App Runner/Fargate ship stdout/stderr to CloudWatch Logs automatically. Add
+metric filters/alarms for error rates and latency.
+
+### 9. EventBridge + Lambda (later)
+Schedule `runAlertScan()` (from `src/lib/automations.ts`) on a cron via
+EventBridge → Lambda (or an App Runner cron endpoint) to generate jet-card,
+maintenance, document, and owner-report alerts automatically.
+
+### Local PostgreSQL test (Docker Compose)
+```bash
+docker compose up -d db
+npm run db:use-postgres
+export DATABASE_URL="postgresql://legacy:legacy@localhost:5432/legacy_command?schema=public"
+npx prisma db push && npm run db:seed && npm run build
+npm run db:use-sqlite       # switch back to the instant demo
 ```
+
+### Optional alternatives
+Railway or Vercel + a managed Postgres also work (run `db:use-postgres`, set
+`DATABASE_URL`, `prisma db push`, build). **AWS is the primary target.**
 
 ---
 
-## 📐 Project Structure
+## 🔧 Environment Variables
+
+See `.env.example`. Core: `DATABASE_URL`, `NEXT_PUBLIC_APP_URL`, `NODE_ENV`.
+AWS (all optional locally): `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY`, `S3_BUCKET_NAME`, `S3_DOCUMENTS_PREFIX`,
+`COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `COGNITO_REGION`, `SES_FROM_EMAIL`.
+
+---
+
+## 🧭 Route Map
+
+`/` · `/login` · `/leads` · `/clients` (+ `/clients/[id]`) · `/companies` ·
+`/charter-requests` · `/quotes` (+ `/quotes/[id]`) · `/trips` (+ `/trips/[id]`) ·
+`/fleet` (+ `/fleet/[id]`) · `/aircraft-management` · `/jet-cards` ·
+`/fractional` (alias `/fractional-ownership`) · `/aircraft-sales` ·
+`/concierge` · `/tasks` · `/calendar` · `/documents` · `/reports` · `/settings`.
+
+---
+
+## 🟡 What's Scaffolded (not production-ready)
+
+- **Authentication** — `/login` is a demo; no session enforcement. Cognito is
+  scaffolded in `src/lib/auth/cognito.ts`. Every route is currently public.
+- **S3 document upload/download** — wrapper ready; UI not wired; file URLs are
+  placeholders.
+- **SES email** — helpers ready; not triggered by any workflow; logs locally.
+- **PostgreSQL/RDS** — schema is portable and validated for Postgres, but full
+  runtime has not been tested in this environment (no local Docker/psql).
+- **Create flows for Charter Requests and Quotes** — list/detail/actions work;
+  the "create" buttons show a clear "coming soon" toast (no crash).
+
+---
+
+## 📐 Structure
 
 ```
-prisma/
-  schema.prisma          # 25+ models (portable String enums)
-  seed.ts                # realistic luxury-aviation demo data
-src/
-  app/
-    (app)/               # authenticated shell (sidebar + topbar) — all sections
-      page.tsx           # Dashboard — "Legacy Command Center"
-      leads/ clients/ companies/ charter-requests/ quotes/ trips/
-      fleet/ aircraft-management/ jet-cards/ fractional/ aircraft-sales/
-      concierge/ tasks/ calendar/ documents/ reports/ settings/
-    api/                 # route handlers (CRUD + automations)
-    login/               # scaffolded auth (no shell)
-    layout.tsx           # root layout (fonts, globals)
-  components/
-    layout/              # AppLayout, Sidebar, Topbar
-    ui/                  # StatCard, DataTable, Badge, Modal, Drawer,
-                         # ActivityTimeline, NoteComposer, AircraftCard, …
-    charts/              # Recharts wrappers
-    leads/ clients/ quotes/ trips/ concierge/ tasks/   # feature components
-  lib/
-    prisma.ts            # Prisma singleton
-    constants.ts         # portable enums + badge styling (source of truth)
-    automations.ts       # Phase 18 workflow automations
-    utils.ts dates.ts nav.ts
+prisma/            schema.prisma (portable String enums) + seed.ts
+scripts/           set-db-provider.mjs (sqlite ⇄ postgresql)
+src/app/(app)/     authenticated shell + all sections
+src/app/login/     scaffolded auth
+src/app/api/       route handlers (CRUD + automations)
+src/components/    layout, ui, charts, feature components
+src/lib/           prisma, env, constants, automations, dates, nav, utils
+src/lib/aws/       s3.ts, ses.ts          (AWS wrappers — graceful local fallback)
+src/lib/auth/      cognito.ts             (auth scaffold)
+Dockerfile, docker-compose.yml, .dockerignore, .nvmrc
+AGENTS.md          guide for Codex / Claude / Antigravity
 ```
 
----
-
-## 🤖 Workflow Automations (`src/lib/automations.ts`)
-
-Action-triggered (run inline from API routes):
-1. **New lead** → auto-create a follow-up task.
-2. **New quote** → quote follow-up task due in 2 days.
-3. **Quote approved** → one-click conversion to a trip.
-4. **Trip created** → auto-generated checklist tasks.
-5. **Trip completed** → post-flight follow-up task.
-
-Scan-based (`runAlertScan()` — call on demand or from a cron):
-- Jet card hours below 10 → low-hours alert
-- Jet card renewal within 30 days → renewal alert
-- Aircraft maintenance due within 14 days → maintenance reminder
-- Document expired / expiring → document alert
-- Owner report due → reminder
-
----
-
-## 🔐 Authentication
-
-A clean **login page** (`/login`) with seeded demo users and a session-free "click to enter" flow is included as a scaffold. The app shell is isolated in the `(app)` route group, so wiring real auth (e.g. **NextAuth/Auth.js** or **Clerk**) is a focused next step:
-
-1. Add the auth provider and session handling.
-2. Add `middleware.ts` to protect the `(app)` group and redirect unauthenticated users to `/login`.
-3. Replace the demo-user picker with real credential/OAuth sign-in.
-4. Read the current user from the session in `AppLayout` instead of the first Admin.
-
-Roles already exist on the `User` model: Admin, Executive Viewer, Sales Advisor, Charter Coordinator, Aircraft Manager, Concierge Coordinator, Finance/Admin.
-
----
-
-## 📝 Notes
-
-- This is an internal tool inspired by **[Legacy Aviation Group](https://legacyaviationgroup.com/)** — original software, not affiliated branding.
-- Aircraft imagery uses elegant placeholders; drop real photos into `Aircraft.imageUrl` and they'll render.
-- Seed data is fictional.
+This is an internal tool inspired by [Legacy Aviation Group](https://legacyaviationgroup.com/);
+original software, fictional seed data.
