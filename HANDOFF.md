@@ -6,6 +6,9 @@ is only scaffolded.** Read this first. See also `AGENTS.md` (working rules),
 `README.md` (full setup + AWS notes), and **`DEMO_READINESS_REPORT.md`** (latest
 demo-readiness sprint on branch `claude/demo-readiness-fixes`).
 
+> **Codex reviewer:** start with **`CODEX_DEMO_REVIEW_START_HERE.md`** — it scopes
+> exactly what to review on the `claude/demo-readiness-fixes` branch.
+
 ---
 
 ## 1. Project Overview

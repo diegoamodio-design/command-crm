@@ -20,6 +20,7 @@ tasks, documents, and executive reporting.
 
 ## Agent Handoff Files
 
+- **[`CODEX_DEMO_REVIEW_START_HERE.md`](CODEX_DEMO_REVIEW_START_HERE.md)** - **start here for the next Codex review** of the demo-readiness branch.
 - **[`HANDOFF.md`](HANDOFF.md)** - current project status, verified workflows, and known risks.
 - **[`DEMO_READINESS_REPORT.md`](DEMO_READINESS_REPORT.md)** - demo-readiness sprint (charter/quote/client/document create flows).
 - **[`CODEX_QA_REPORT.md`](CODEX_QA_REPORT.md)** - Codex senior engineer QA report.

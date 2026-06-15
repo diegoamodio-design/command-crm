@@ -6,6 +6,8 @@ This pass closed the five demo blockers Antigravity flagged (`INTERNAL_DEMO_READ
 It does **not** add advanced modules, change the design, or touch AWS/auth
 production integration. Honest status below.
 
+> **For the next Codex review, start with [`CODEX_DEMO_REVIEW_START_HERE.md`](CODEX_DEMO_REVIEW_START_HERE.md).**
+
 ---
 
 ## 1. What Was Implemented

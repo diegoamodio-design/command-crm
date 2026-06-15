@@ -6,6 +6,9 @@ Read this before making changes.
 > **First time on this repo?** Read **[`HANDOFF.md`](HANDOFF.md)** — it has the
 > current status, verified workflows, honest list of what's scaffolded, known
 > risks, and specific Codex/Antigravity instructions.
+>
+> **Reviewing the demo-readiness branch (`claude/demo-readiness-fixes`)?** Start
+> with **[`CODEX_DEMO_REVIEW_START_HERE.md`](CODEX_DEMO_REVIEW_START_HERE.md)**.
 
 ---
 
