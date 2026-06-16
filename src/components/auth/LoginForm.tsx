@@ -11,17 +11,15 @@ type DemoUser = { name: string; role: string; email: string };
 export function LoginForm({
   mode,
   users,
-  localPassword,
 }: {
   mode: "cognito" | "local" | "none";
   users: DemoUser[];
-  localPassword: string;
 }) {
   const router = useRouter();
   const params = useSearchParams();
   const callbackUrl = params.get("callbackUrl") || "/";
   const [email, setEmail] = useState(users[0]?.email ?? "");
-  const [password, setPassword] = useState(localPassword);
+  const [password, setPassword] = useState("demo");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -44,7 +42,7 @@ export function LoginForm({
         <h2 className="text-2xl font-semibold text-charcoal-900">Sign-in unavailable</h2>
         <div className="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Authentication is not configured for this production environment. Set the Cognito environment variables (or enable local auth) before signing in. The app fails closed by design — no insecure fallback.</span>
+          <span>Authentication is not configured for this production environment. Set `AUTH_SECRET` and the Cognito environment variables before signing in. The app fails closed by design — no insecure fallback.</span>
         </div>
       </div>
     );

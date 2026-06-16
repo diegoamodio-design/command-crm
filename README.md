@@ -79,9 +79,9 @@ npm run setup               # prisma generate + db push + seed
 npm run dev                 # http://localhost:3000
 ```
 
-Lands on the **Legacy Command Center** dashboard. A scaffolded login is at
-`/login` (demo users; no real session yet). The app runs fully **without any
-AWS credentials**.
+Open `/login` and sign in with any seeded user email plus the local demo
+password (`LOCAL_DEV_PASSWORD`, default `demo`). Auth.js sessions are enforced;
+the app still runs fully **without any AWS credentials** for local demo work.
 
 ### Scripts
 | Script | Description |
@@ -253,12 +253,12 @@ AWS (all optional locally): `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
 prisma/            schema.prisma (portable String enums) + seed.ts
 scripts/           set-db-provider.mjs (sqlite ⇄ postgresql)
 src/app/(app)/     authenticated shell + all sections
-src/app/login/     scaffolded auth
+src/app/login/     Auth.js login page (local demo auth or Cognito)
 src/app/api/       route handlers (CRUD + automations)
 src/components/    layout, ui, charts, feature components
 src/lib/           prisma, env, constants, automations, dates, nav, utils
 src/lib/aws/       s3.ts, ses.ts          (AWS wrappers — graceful local fallback)
-src/lib/auth/      cognito.ts             (auth scaffold)
+src/lib/auth/      session.ts, cognito.ts (auth/RBAC helpers + Cognito refs)
 Dockerfile, docker-compose.yml, .dockerignore, .nvmrc
 AGENTS.md          guide for Codex / Claude / Antigravity
 ```

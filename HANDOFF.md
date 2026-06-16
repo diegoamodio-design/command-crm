@@ -65,7 +65,7 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 | Route | Notes |
 |-------|-------|
 | `/` | Dashboard — "Legacy Command Center" (live metrics) |
-| `/login` | Scaffolded auth (demo users; no real session) |
+| `/login` | Auth.js sign-in (local demo credentials or Cognito provider) |
 | `/leads` | Kanban + table, CRUD, convert |
 | `/clients` (+ `/clients/[id]`) | List + 10-tab profile |
 | `/companies` | List |
@@ -94,7 +94,7 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 | `prisma/seed.ts` | Realistic demo data seeder |
 | `scripts/set-db-provider.mjs` | Switch Prisma provider sqlite⇄postgresql |
 | `src/app/(app)/` | Authenticated shell (sidebar + topbar) + all sections |
-| `src/app/login/` | Scaffolded login (no shell) |
+| `src/app/login/` | Auth.js login UI (no shell) |
 | `src/app/api/` | Route handlers (CRUD + automation triggers) |
 | `src/components/` | `layout/`, `ui/`, `charts/`, feature components |
 | `src/lib/prisma.ts` | Prisma client singleton |
@@ -103,7 +103,8 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 | `src/lib/env.ts` | Type-safe env access; never throws; `is*Configured()` |
 | `src/lib/aws/s3.ts` | S3 document storage wrapper (scaffold, graceful fallback) |
 | `src/lib/aws/ses.ts` | SES email wrapper (scaffold, logs locally) |
-| `src/lib/auth/cognito.ts` | Cognito auth **scaffold** (not enforced) |
+| `src/lib/auth/session.ts` | Session accessors and RBAC helper predicates/guards |
+| `src/lib/auth/cognito.ts` | Cognito endpoint helpers; provider is wired in `src/auth.ts` |
 | `README.md` | Setup + AWS deployment notes |
 | `AGENTS.md` | Operating rules for agents |
 | `.env.example` | All env vars (core + AWS) |
@@ -139,6 +140,8 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 - **Dashboard, Reports:** metrics/charts computed from seeded data.
 - **Automations (verified):** new lead → follow-up task; quote approved →
   trip + 10 checklist items; (also: new quote → task, trip completed → task).
+- **Auth/RBAC foundation:** Auth.js sessions are enforced on pages and APIs;
+  quote approval/conversion and document creation have capability checks.
 
 ---
 
@@ -261,6 +264,7 @@ CODEX_READY:           COMPLETE
 ANTIGRAVITY_READY:     YES
 DEMO_QA_STATUS:        PASS   (codex/demo-readiness-qa; validation/docs follow-up)
 ANTIGRAVITY_RETEST_READY: YES
+AUTH_RBAC_STATUS:      FOUNDATION   (enforced auth; partial capability RBAC)
 ```
 
 **CODEX_READY: COMPLETE** — Codex QA is complete on branch
@@ -275,5 +279,11 @@ validation plus handoff accuracy.
 and all UI pages render. **ANTIGRAVITY_RETEST_READY: YES** for internal-demo
 product QA. This does not mean production-ready.
 
-> Reminder: "ready for QA" ≠ "production-ready." Auth, PostgreSQL runtime, S3,
-> SES, and AWS deployment are **not** complete (see §7 and §9).
+**AUTH_RBAC_STATUS: FOUNDATION** — Auth.js route/API protection is in place and
+the `codex/auth-rbac-qa` review tightened quote conversion, document uploader
+attribution, layout fallback behavior, and local demo password handling. Cognito
+is still not runtime-tested and full per-route RBAC remains pending.
+
+> Reminder: "ready for QA" ≠ "production-ready." Cognito runtime verification,
+> full RBAC, PostgreSQL runtime, S3, SES, and AWS deployment are **not** complete
+> (see §7 and §9).

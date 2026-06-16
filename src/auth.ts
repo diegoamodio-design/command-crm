@@ -9,9 +9,10 @@ import { env, isCognitoConfigured, isLocalAuthEnabled } from "@/lib/env";
 const DEFAULT_ROLE = "Executive Viewer"; // least-privilege fallback
 
 const providers: Provider[] = [];
+const authSecretReady = !env.isProduction || Boolean(env.auth.secret);
 
 // PRODUCTION: real sign-in via Amazon Cognito (enabled when configured).
-if (isCognitoConfigured()) {
+if (authSecretReady && isCognitoConfigured()) {
   providers.push(
     Cognito({
       clientId: env.cognito.clientId,
@@ -22,8 +23,8 @@ if (isCognitoConfigured()) {
 }
 
 // LOCAL / DEMO: credentials sign-in against seeded users. Enabled only outside
-// production (or explicitly via ALLOW_LOCAL_AUTH). Never a silent prod fallback.
-if (isLocalAuthEnabled()) {
+// production; never a production fallback.
+if (authSecretReady && isLocalAuthEnabled()) {
   providers.push(
     Credentials({
       id: "local",

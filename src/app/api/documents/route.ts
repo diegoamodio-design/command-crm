@@ -48,17 +48,9 @@ export async function POST(req: Request) {
     if (linkedAircraftId && !aircraft) return NextResponse.json({ error: "Linked aircraft not found" }, { status: 400 });
     if (linkedQuoteId && !quote) return NextResponse.json({ error: "Linked quote not found" }, { status: 400 });
 
-    // Fall back to a seeded user as uploader if none specified.
-    const providedUploaderId = text(body.uploadedById);
-    const uploadedById =
-      providedUploaderId ||
-      (await prisma.user.findFirst({ where: { role: "Admin" } }))?.id ||
-      (await prisma.user.findFirst())?.id ||
-      null;
-    if (providedUploaderId) {
-      const uploader = await prisma.user.findUnique({ where: { id: providedUploaderId }, select: { id: true } });
-      if (!uploader) return NextResponse.json({ error: "Uploader not found" }, { status: 400 });
-    }
+    // Attribute uploads to the authenticated session user. Do not trust a
+    // client-supplied uploader id.
+    const uploadedById = guard.id;
 
     // NOTE: real file bytes are NOT uploaded. This stores metadata only and a
     // mock placeholder URL until S3 (src/lib/aws/s3.ts) is wired in a later pass.

@@ -32,9 +32,8 @@ export const env = {
     // non-secret so local dev works with zero config; in production it MUST be
     // set (auth fails closed otherwise — see src/auth.ts).
     secret: str(process.env.AUTH_SECRET) || (isProd ? "" : "legacy-command-dev-secret-do-not-use-in-prod"),
-    // Local credentials sign-in (mock auth). Enabled only outside production by
-    // default; never enabled in production unless ALLOW_LOCAL_AUTH=true.
-    localEnabled: !isProd || str(process.env.ALLOW_LOCAL_AUTH) === "true",
+    // Local credentials sign-in (mock auth). Never available in production.
+    localEnabled: !isProd && str(process.env.ALLOW_LOCAL_AUTH, "true") !== "false",
     localPassword: str(process.env.LOCAL_DEV_PASSWORD, "demo"),
   },
 

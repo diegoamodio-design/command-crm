@@ -25,17 +25,25 @@ only. **No** new CRM modules, no AWS deployment, no S3/SES work, no redesign.
 - `AppLayout` now reads the **authenticated session user** (no more hard-coded "first Admin").
 - `src/lib/env.ts` — `env.auth` (secret, local toggle, demo password) + `env.cognito` (clientId/secret/issuer); `isCognitoConfigured()`, `isLocalAuthEnabled()`. `.env.example` updated. `src/lib/auth/cognito.ts` updated to the new env shape.
 
+### Codex QA Follow-up (`codex/auth-rbac-qa`)
+- Quote conversion now requires the same `canApproveQuotes` capability as explicit quote approval.
+- Document creation now attributes `uploadedById` to the authenticated session user instead of accepting a client-supplied uploader id.
+- The app layout now requires an authenticated session instead of rendering an Admin-looking fallback.
+- The local demo password is no longer passed from the server into the client bundle; the UI defaults to `demo` for local convenience, and custom `LOCAL_DEV_PASSWORD` values must be entered manually.
+- Provider registration now also requires `AUTH_SECRET` in production, so missing session-secret configuration fails closed before Cognito sign-in is offered.
+
 ## 2. Local Demo Auth Behavior
-- Active when `NODE_ENV !== production` (or `ALLOW_LOCAL_AUTH=true`).
+- Active only when `NODE_ENV !== production` and `ALLOW_LOCAL_AUTH` is not set to `false`.
 - A **Credentials** provider (`id: "local"`) accepts any **seeded user email** + the demo password (`LOCAL_DEV_PASSWORD`, default `demo`).
 - Login page shows a **"Local demo auth mode — not production Cognito"** banner and a click-to-enter list of seeded users.
+- The client UI no longer receives the server-side `LOCAL_DEV_PASSWORD`; default local demo installs still prefill `demo`.
 - No AWS/Cognito credentials required. `AUTH_SECRET` falls back to a dev-only value locally so the app boots with zero config.
 - Verified: sign-in establishes a JWT session carrying `id` + `role`.
 
 ## 3. Cognito Production Auth Behavior
 - When `COGNITO_CLIENT_ID` + an issuer (`COGNITO_ISSUER`, or derived from `COGNITO_USER_POOL_ID` + `COGNITO_REGION`) are set, the **Auth.js Cognito provider** is enabled and the login page shows "Sign in with Amazon Cognito".
 - On Cognito sign-in the `jwt` callback resolves the user's **role from the DB by email** (least-privilege `Executive Viewer` fallback).
-- **Fail-closed:** in production with no Cognito configured (and `ALLOW_LOCAL_AUTH` not set), there are **no providers** — sign-in is unavailable rather than silently insecure. Missing `AUTH_SECRET` in production also fails closed.
+- **Fail-closed:** in production with no Cognito configured there are **no providers** — sign-in is unavailable rather than silently insecure. Local credentials are disabled in production even if `ALLOW_LOCAL_AUTH=true`. Missing `AUTH_SECRET` in production also fails closed.
 - ⚠️ **Not runtime-tested against a real Cognito User Pool** (none available in this environment). The wiring is standard Auth.js, but Codex/ops should verify against an actual pool (callback URL, client secret, issuer, role mapping).
 
 ## 4. Protected Routes And APIs
@@ -44,6 +52,7 @@ only. **No** new CRM modules, no AWS deployment, no S3/SES work, no redesign.
 - **Per-route RBAC (demonstrated):**
   - `POST /api/documents` → requires `canManageDocuments` (403 otherwise — verified).
   - `PATCH /api/quotes/[id]` with `status: "Approved"` → requires `canApproveQuotes` (403 otherwise — verified); other quote edits require auth only.
+  - `POST /api/quotes/[id]/convert` → requires `canApproveQuotes` because conversion approves the quote and creates trip operations.
 
 ## 5. Role/RBAC Helpers Added (`src/lib/auth/session.ts`)
 - Accessors: `getSessionUser()`, `requireAuth()` (page redirect), `requireApiAuth()` (→ user | 401), `requireRole(roles)` (→ user | 401/403), `requireCapability(fn)` (→ user | 401/403).
@@ -62,13 +71,13 @@ only. **No** new CRM modules, no AWS deployment, no S3/SES work, no redesign.
 | Local sign-in (Admin) → session with role | PASS |
 | Authenticated `/` → 200 | PASS |
 | Workflow after login (charter→quote→approve→trip) | PASS |
-| RBAC allow (Admin: approve quote, manage docs) | PASS (200/201) |
-| RBAC deny (Executive Viewer: approve/docs → 403; view → 200) | PASS |
+| RBAC allow (Admin: approve/convert quote, manage docs) | PASS (200/201) |
+| RBAC deny (Executive Viewer: approve/convert/docs → 403; view → 200) | PASS |
 | Logout from profile menu | Wired (`signOut`) |
 
 ## 7. What Remains Incomplete
 - **Cognito not runtime-tested** against a live pool (callback/issuer/secret/role mapping unverified).
-- **Per-route RBAC is partial** — authentication is enforced everywhere; role/capability checks are wired into documents + quote-approval as the pattern. Extending `canEdit`/`canDelete`/etc. to every mutating route is the next step.
+- **Per-route RBAC is partial** — authentication is enforced everywhere; role/capability checks are wired into documents + quote approval/conversion as the pattern. Extending `canEdit`/`canDelete`/etc. to every mutating route is the next step.
 - **No account provisioning/JIT** — Cognito users must already exist in the `User` table to get a non-default role.
 - **No session refresh/rotation hardening, CSRF review beyond Auth.js defaults, rate limiting, or audit logging.**
 - **UI does not yet hide/disable actions by role** (server enforces; client still shows controls — server returns 403).
@@ -84,6 +93,6 @@ only. **No** new CRM modules, no AWS deployment, no S3/SES work, no redesign.
 
 ## 9. Known Production Caveats (honest)
 - Do **not** treat Cognito as production-verified until tested against a live pool.
-- Local/demo auth must **never** be enabled in production (`ALLOW_LOCAL_AUTH` unset; `NODE_ENV=production`).
+- Local/demo auth is disabled whenever `NODE_ENV=production`.
 - RBAC is foundational, not exhaustive — sensitive routes beyond documents/quote-approval rely on authentication (not fine-grained role checks) for now.
 - Still no S3/SES; AWS not deployed. Keep the repo private; don't expose with real client data until Cognito + full RBAC + transport security are verified.

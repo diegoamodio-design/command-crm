@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Plane } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
-import { isCognitoConfigured, isLocalAuthEnabled, env } from "@/lib/env";
+import { env, isCognitoConfigured, isLocalAuthEnabled } from "@/lib/env";
 import { LoginForm } from "@/components/auth/LoginForm";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,10 @@ export default async function LoginPage() {
   const session = await auth();
   if (session?.user) redirect("/");
 
-  const mode: "cognito" | "local" | "none" = isCognitoConfigured()
+  const authSecretReady = !env.isProduction || Boolean(env.auth.secret);
+  const mode: "cognito" | "local" | "none" = !authSecretReady
+    ? "none"
+    : isCognitoConfigured()
     ? "cognito"
     : isLocalAuthEnabled()
       ? "local"
@@ -62,7 +65,7 @@ export default async function LoginPage() {
           </div>
 
           <Suspense fallback={<p className="text-sm text-charcoal-600">Loading sign-in…</p>}>
-            <LoginForm mode={mode} users={users} localPassword={env.auth.localPassword} />
+            <LoginForm mode={mode} users={users} />
           </Suspense>
         </div>
       </div>

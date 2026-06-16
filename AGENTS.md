@@ -132,7 +132,8 @@ private notes, travel patterns, and (later) documents and authentication.
   the app private until Cognito is verified and per-route RBAC is completed.
 - When wiring S3, use pre-signed URLs and least-privilege bucket policies; do
   not make document objects public.
-- Enforce role-based access (the `User.role` field) once auth exists.
+- Extend role-based access consistently across mutating routes using the
+  `User.role` field and the helpers in `src/lib/auth/session.ts`.
 - Keep secrets in AWS Secrets Manager; never commit `.env`.
 
 ---
