@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { onQuoteCreated } from "@/lib/automations";
 import { QUOTE_STATUSES } from "@/lib/constants";
+import { parseNonNegativeMoney } from "@/lib/money";
 
 type OptionInput = {
   aircraftId?: string;
@@ -14,15 +16,40 @@ type OptionInput = {
   selected?: boolean;
 };
 
-/** Next sequential quote number, e.g. LQ-2631. */
-async function nextQuoteNumber() {
-  const quotes = await prisma.quote.findMany({ select: { quoteNumber: true } });
+type NormalizedOption = {
+  aircraftId: string | null;
+  aircraftModel: string;
+  category: string;
+  passengers: number;
+  rangeNm: number;
+  cabinHighlights: string | null;
+  estimatedPrice: string;
+  selected: boolean;
+};
+
+/** Transaction-backed quote number counter, e.g. LQ-2631. */
+async function nextQuoteNumber(tx: Prisma.TransactionClient) {
+  const existing = await tx.counter.findUnique({ where: { name: "quoteNumber" } });
+  if (existing) {
+    const updated = await tx.counter.update({
+      where: { name: "quoteNumber" },
+      data: { value: { increment: 1 } },
+    });
+    return `LQ-${updated.value}`;
+  }
+
+  const quotes = await tx.quote.findMany({ select: { quoteNumber: true } });
   let max = 2600;
   for (const q of quotes) {
     const n = parseInt((q.quoteNumber.match(/(\d+)/)?.[1] ?? "0"), 10);
     if (!Number.isNaN(n) && n > max) max = n;
   }
-  return `LQ-${max + 1}`;
+  const initialized = await tx.counter.upsert({
+    where: { name: "quoteNumber" },
+    create: { name: "quoteNumber", value: max + 1 },
+    update: { value: { increment: 1 } },
+  });
+  return `LQ-${initialized.value}`;
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -78,13 +105,13 @@ export async function POST(req: Request) {
     if (validOptions.length === 0)
       return NextResponse.json({ error: "At least one aircraft option is required" }, { status: 400 });
 
-    const subtotalResult = parseNonNegative(body.subtotal, "Subtotal");
+    const subtotalResult = parseNonNegativeMoney(body.subtotal, "Subtotal");
     if ("error" in subtotalResult) return NextResponse.json({ error: subtotalResult.error }, { status: 400 });
-    const taxesFeesResult = parseNonNegative(body.taxesFees, "Taxes and fees");
+    const taxesFeesResult = parseNonNegativeMoney(body.taxesFees, "Taxes and fees");
     if ("error" in taxesFeesResult) return NextResponse.json({ error: taxesFeesResult.error }, { status: 400 });
-    const conciergeResult = parseNonNegative(body.conciergeAddOns, "Concierge add-ons");
+    const conciergeResult = parseNonNegativeMoney(body.conciergeAddOns, "Concierge add-ons");
     if ("error" in conciergeResult) return NextResponse.json({ error: conciergeResult.error }, { status: 400 });
-    const marginResult = parseNonNegative(body.margin, "Margin");
+    const marginResult = parseNonNegativeMoney(body.margin, "Margin");
     if ("error" in marginResult) return NextResponse.json({ error: marginResult.error }, { status: 400 });
     const hoursResult = parseNonNegative(body.estimatedFlightHours, "Estimated flight hours", NaN);
     if ("error" in hoursResult) return NextResponse.json({ error: hoursResult.error }, { status: 400 });
@@ -96,13 +123,13 @@ export async function POST(req: Request) {
     if (!QUOTE_STATUSES.includes(status as (typeof QUOTE_STATUSES)[number]))
       return NextResponse.json({ error: "Invalid quote status" }, { status: 400 });
 
-    const normalizedOptions = [];
+    const normalizedOptions: NormalizedOption[] = [];
     for (const o of validOptions) {
       const passengers = parseNonNegativeInt(o.passengers, "Option passengers");
       if ("error" in passengers) return NextResponse.json({ error: passengers.error }, { status: 400 });
       const rangeNm = parseNonNegativeInt(o.rangeNm, "Option range");
       if ("error" in rangeNm) return NextResponse.json({ error: rangeNm.error }, { status: 400 });
-      const estimatedPrice = parseNonNegative(o.estimatedPrice, "Option estimated price");
+      const estimatedPrice = parseNonNegativeMoney(o.estimatedPrice, "Option estimated price");
       if ("error" in estimatedPrice) return NextResponse.json({ error: estimatedPrice.error }, { status: 400 });
       normalizedOptions.push({
         aircraftId: text(o.aircraftId) || null,
@@ -116,45 +143,47 @@ export async function POST(req: Request) {
       });
     }
 
-    const subtotal = subtotalResult.value;
-    const taxesFees = taxesFeesResult.value;
-    const conciergeAddOns = conciergeResult.value;
-    const total = subtotal + taxesFees + conciergeAddOns; // server-authoritative
+    const subtotal = new Prisma.Decimal(subtotalResult.value);
+    const taxesFees = new Prisma.Decimal(taxesFeesResult.value);
+    const conciergeAddOns = new Prisma.Decimal(conciergeResult.value);
+    const total = subtotal.plus(taxesFees).plus(conciergeAddOns); // server-authoritative
 
-    const quoteNumber = await nextQuoteNumber();
+    const quote = await prisma.$transaction(async (tx) => {
+      const quoteNumber = await nextQuoteNumber(tx);
+      const created = await tx.quote.create({
+        data: {
+          quoteNumber,
+          clientId,
+          charterRequestId,
+          route,
+          estimatedFlightHours: Number.isNaN(hoursResult.value) ? null : hoursResult.value,
+          subtotal,
+          taxesFees,
+          conciergeAddOns,
+          total,
+          margin: new Prisma.Decimal(marginResult.value),
+          expiresAt,
+          status,
+          internalNotes: text(body.internalNotes) || null,
+        },
+      });
 
-    const quote = await prisma.quote.create({
-      data: {
-        quoteNumber,
-        clientId,
-        charterRequestId,
-        route,
-        estimatedFlightHours: Number.isNaN(hoursResult.value) ? null : hoursResult.value,
-        subtotal,
-        taxesFees,
-        conciergeAddOns,
-        total,
-        margin: marginResult.value,
-        expiresAt,
-        status,
-        internalNotes: text(body.internalNotes) || null,
-      },
-    });
-
-    // Ensure exactly one option is marked selected.
-    const hasSelected = normalizedOptions.some((o) => o.selected);
-    await prisma.quoteAircraftOption.createMany({
-      data: normalizedOptions.map((o, i) => ({
-        quoteId: quote.id,
-        aircraftId: o.aircraftId,
-        aircraftModel: o.aircraftModel,
-        category: o.category,
-        passengers: o.passengers,
-        rangeNm: o.rangeNm,
-        cabinHighlights: o.cabinHighlights,
-        estimatedPrice: o.estimatedPrice,
-        selected: hasSelected ? Boolean(o.selected) : i === 0,
-      })),
+      // Ensure exactly one option is marked selected.
+      const hasSelected = normalizedOptions.some((o) => o.selected);
+      await tx.quoteAircraftOption.createMany({
+        data: normalizedOptions.map((o, i) => ({
+          quoteId: created.id,
+          aircraftId: o.aircraftId,
+          aircraftModel: o.aircraftModel,
+          category: o.category,
+          passengers: o.passengers,
+          rangeNm: o.rangeNm,
+          cabinHighlights: o.cabinHighlights,
+          estimatedPrice: new Prisma.Decimal(o.estimatedPrice),
+          selected: hasSelected ? Boolean(o.selected) : i === 0,
+        })),
+      });
+      return created;
     });
 
     // Automation 2: new quote → follow-up task in 2 days.

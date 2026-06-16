@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiAuth, requireCapability, canApproveQuotes } from "@/lib/auth/session";
+import { parseNonNegativeMoney } from "@/lib/money";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -18,7 +19,11 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     const data: Record<string, unknown> = {};
     if ("status" in body) data.status = body.status;
     if ("internalNotes" in body) data.internalNotes = body.internalNotes || null;
-    if ("margin" in body) data.margin = Number(body.margin) || 0;
+    if ("margin" in body) {
+      const margin = parseNonNegativeMoney(body.margin, "Margin");
+      if ("error" in margin) return NextResponse.json({ error: margin.error }, { status: 400 });
+      data.margin = margin.value;
+    }
     const quote = await prisma.quote.update({ where: { id }, data });
     return NextResponse.json({ quote });
   } catch (e) {

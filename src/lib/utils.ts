@@ -1,15 +1,16 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { toNumber, type NumericInput } from "@/lib/money";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
 export function formatCurrency(
-  value: number | null | undefined,
+  value: NumericInput,
   opts: { compact?: boolean; decimals?: boolean } = {},
 ) {
-  const n = value ?? 0;
+  const n = toNumber(value);
   if (opts.compact && Math.abs(n) >= 1000) {
     return new Intl.NumberFormat("en-US", {
       style: "currency",

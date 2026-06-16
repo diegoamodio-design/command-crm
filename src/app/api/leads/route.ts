@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { onLeadCreated } from "@/lib/automations";
+import { parseNonNegativeMoney } from "@/lib/money";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+    const estimatedValue = parseNonNegativeMoney(body.estimatedValue, "Estimated value");
+    if ("error" in estimatedValue) return NextResponse.json({ error: estimatedValue.error }, { status: 400 });
     const lead = await prisma.lead.create({
       data: {
         clientId: body.clientId || null,
@@ -14,7 +17,7 @@ export async function POST(req: Request) {
         source: body.source || "Manual",
         stage: body.stage || "New Inquiry",
         priority: body.priority || "Medium",
-        estimatedValue: Number(body.estimatedValue) || 0,
+        estimatedValue: estimatedValue.value,
         routeOrMission: body.routeOrMission || null,
         preferredAircraftClass: body.preferredAircraftClass || null,
         passengerCount: body.passengerCount ? Number(body.passengerCount) : null,

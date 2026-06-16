@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseNonNegativeMoney } from "@/lib/money";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -14,7 +15,11 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     for (const key of ["leadType", "source", "stage", "priority", "routeOrMission", "preferredAircraftClass", "budgetRange", "assignedUserId", "notes"]) {
       if (key in body) data[key] = body[key] || null;
     }
-    if ("estimatedValue" in body) data.estimatedValue = Number(body.estimatedValue) || 0;
+    if ("estimatedValue" in body) {
+      const estimatedValue = parseNonNegativeMoney(body.estimatedValue, "Estimated value");
+      if ("error" in estimatedValue) return NextResponse.json({ error: estimatedValue.error }, { status: 400 });
+      data.estimatedValue = estimatedValue.value;
+    }
     if ("passengerCount" in body) data.passengerCount = body.passengerCount ? Number(body.passengerCount) : null;
     if ("nextFollowUpAt" in body) data.nextFollowUpAt = body.nextFollowUpAt ? new Date(body.nextFollowUpAt) : null;
 

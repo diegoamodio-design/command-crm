@@ -6,6 +6,8 @@ Read this before making changes.
 > **First time on this repo?** Read **[`HANDOFF.md`](HANDOFF.md)** — it has the
 > current status, verified workflows, honest list of what's scaffolded, known
 > risks, and specific Codex/Antigravity instructions.
+> For database/production-readiness work, also read
+> **[`DB_HARDENING_REPORT.md`](DB_HARDENING_REPORT.md)**.
 >
 > **Reviewing the demo-readiness branch (`claude/demo-readiness-fixes`)?** Start
 > with **[`CODEX_DEMO_REVIEW_START_HERE.md`](CODEX_DEMO_REVIEW_START_HERE.md)**.
@@ -26,6 +28,8 @@ Recharts. **DB:** SQLite locally (instant demo), **PostgreSQL** in production
 (AWS RDS). All status/category fields are portable `String`s validated in
 `src/lib/constants.ts`, so the schema runs on both engines — switch with
 `npm run db:use-postgres` / `npm run db:use-sqlite`.
+Money/currency fields use Prisma `Decimal`; do not add new currency `Float`
+fields.
 
 ---
 
@@ -95,6 +99,8 @@ Implemented automations (`src/lib/automations.ts`):
 - **Local dev must work without AWS credentials.** AWS wrappers degrade to
   mock/no-op when their env vars are absent.
 - Use realistic seeded data (`prisma/seed.ts`).
+- Keep quote totals server-authoritative (`subtotal + taxesFees +
+  conciergeAddOns`) and preserve the `Counter`-backed quote number strategy.
 - **Run `npm run lint` and `npm run build` before finalizing.** They must pass
   with zero TypeScript errors.
 - Match existing code style; keep files organized; don't redesign the app.
@@ -106,6 +112,8 @@ Implemented automations (`src/lib/automations.ts`):
 
 - Verify `npx prisma generate`, the seed, `npm run lint`, `npm audit --audit-level=moderate`,
   and `npm run build` all pass.
+- For DB production readiness, verify against live PostgreSQL before claiming
+  PostgreSQL/RDS runtime support; schema validation alone is not enough.
 - Sweep the main routes (see README) — all should render without errors.
 - Check that scaffolded areas are clearly labeled and don't pretend to work.
 - Flag anything that touches client data, documents, or auth for extra care.

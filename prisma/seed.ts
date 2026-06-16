@@ -1,5 +1,6 @@
 /* eslint-disable no-console */
 import { PrismaClient } from "@prisma/client";
+import { toNumber } from "../src/lib/money";
 
 const prisma = new PrismaClient();
 
@@ -124,6 +125,7 @@ async function main() {
   await prisma.invoice.deleteMany();
   await prisma.trip.deleteMany();
   await prisma.quote.deleteMany();
+  await prisma.counter.deleteMany();
   await prisma.charterRequest.deleteMany();
   await prisma.jetCardMembership.deleteMany();
   await prisma.fractionalOwnershipOpportunity.deleteMany();
@@ -402,7 +404,7 @@ async function main() {
     const hours = randInt(2, 12) + (chance(0.5) ? 0.5 : 0);
     const optionCount = randInt(2, 3);
     const chosenAircraft = pickN(aircraft, optionCount);
-    const baseRate = chosenAircraft[0].hourlyRate ?? 6000;
+    const baseRate = toNumber(chosenAircraft[0].hourlyRate) || 6000;
     const subtotal = round(baseRate * hours, 100);
     const taxes = round(subtotal * 0.075, 50);
     const concierge = chance(0.5) ? round(randInt(1500, 12000), 250) : 0;
@@ -439,13 +441,14 @@ async function main() {
             passengers: ac.passengers,
             rangeNm: ac.rangeNm,
             cabinHighlights: ac.amenities,
-            estimatedPrice: round((ac.hourlyRate ?? 6000) * hours * 1.075, 100),
+            estimatedPrice: round((toNumber(ac.hourlyRate) || 6000) * hours * 1.075, 100),
             selected: idx === 0 && ["Approved", "Viewed", "Sent"].includes(status),
           },
         }),
       ),
     );
   }
+  await prisma.counter.create({ data: { name: "quoteNumber", value: 2600 + quotes.length - 1 } });
 
   // ── Trips ──
   console.log("🗓️   Trips (25)...");

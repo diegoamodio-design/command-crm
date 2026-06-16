@@ -13,8 +13,10 @@ tasks, documents, and executive reporting.
 > charter request intake, a quote builder, client profile editing, and document
 > metadata capture. **Authentication is now enforced** (Auth.js — local demo auth
 > + Cognito provider; see [`AUTH_RBAC_REPORT.md`](AUTH_RBAC_REPORT.md)), though
-> Cognito is not yet runtime-tested against a live pool. Real S3 uploads/downloads
-> and SES email remain **scaffolded** — see [What's scaffolded](#-whats-scaffolded-not-production-ready).
+> Cognito is not yet runtime-tested against a live pool. Database hardening has
+> moved money fields to Prisma Decimal and made quote totals/server numbering
+> safer; live PostgreSQL runtime is still not tested here (Docker unavailable).
+> Real S3 uploads/downloads and SES email remain **scaffolded** — see [What's scaffolded](#-whats-scaffolded-not-production-ready).
 >
 > **Reviewing or handing off this repo?** Start with **[`HANDOFF.md`](HANDOFF.md)**
 > (status, verified workflows, risks, Codex/Antigravity instructions) and
@@ -27,6 +29,7 @@ tasks, documents, and executive reporting.
 - **[`AUTH_RBAC_REPORT.md`](AUTH_RBAC_REPORT.md)** - **auth/RBAC foundation** (Auth.js + Cognito + local demo auth, route protection, role helpers).
 - **[`CODEX_DEMO_REVIEW_START_HERE.md`](CODEX_DEMO_REVIEW_START_HERE.md)** - start here for the Codex review of the demo-readiness branch.
 - **[`HANDOFF.md`](HANDOFF.md)** - current project status, verified workflows, and known risks.
+- **[`DB_HARDENING_REPORT.md`](DB_HARDENING_REPORT.md)** - Decimal money strategy, quote counter, server-authoritative totals, and PostgreSQL runtime-test status.
 - **[`DEMO_READINESS_REPORT.md`](DEMO_READINESS_REPORT.md)** - demo-readiness sprint (charter/quote/client/document create flows).
 - **[`CODEX_QA_REPORT.md`](CODEX_QA_REPORT.md)** - Codex senior engineer QA report.
 - **[`ANTIGRAVITY_START_HERE.md`](ANTIGRAVITY_START_HERE.md)** - exact product QA instructions for Antigravity.
@@ -67,6 +70,12 @@ both engines. Switch the datasource provider with a script:
 npm run db:use-postgres   # provider = "postgresql"
 npm run db:use-sqlite     # provider = "sqlite"  (default for local demo)
 ```
+
+Money/currency fields use Prisma `Decimal` for safer storage across SQLite and
+PostgreSQL. Quote creation calculates totals server-side and issues quote
+numbers through a `Counter` row inside the creation transaction. See
+[`DB_HARDENING_REPORT.md`](DB_HARDENING_REPORT.md) before changing financial
+fields or the production database path.
 
 ---
 
@@ -127,13 +136,14 @@ Target architecture:
    ```bash
    npm run db:use-postgres
    export DATABASE_URL="postgresql://...rds.amazonaws.com:5432/legacy_command?schema=public"
-   npx prisma db push      # or: npx prisma migrate deploy (see below)
+   npx prisma db push      # dev/first bring-up only; prefer migrations for releases
    npm run db:seed          # optional demo data
    ```
 
-**Migrations:** for repeatable production schema changes, generate a migration
-once (`npx prisma migrate dev --name init` against a dev Postgres), commit
-`prisma/migrations/`, and run `npx prisma migrate deploy` as a release step.
+**Migrations:** for repeatable production schema changes, generate migrations
+against a dev Postgres database, commit `prisma/migrations/`, and run
+`npx prisma migrate deploy` as a release step. Do not rely on ad hoc `db push`
+for production data once RDS is live.
 
 ### 2. Docker image (App Runner / Fargate)
 A multi-stage `Dockerfile` is included; it uses Next.js **standalone** output
@@ -240,8 +250,9 @@ AWS (all optional locally): `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
 - **S3 document upload/download** — wrapper ready; real file transfer is not
   wired; document UI stores metadata and mock file URLs only.
 - **SES email** — helpers ready; not triggered by any workflow; logs locally.
-- **PostgreSQL/RDS** — schema is portable and validates for Postgres, but full
-  runtime has not been tested in this environment (Docker is not installed).
+- **PostgreSQL/RDS** — schema is portable and validates for Postgres, money
+  fields now use Prisma Decimal, and quote numbering is safer. Full runtime has
+  still **not** been tested in this environment (Docker/Postgres unavailable).
 - **Production document storage** — document records can be created for demo,
   but file bytes are not uploaded/downloaded yet.
 

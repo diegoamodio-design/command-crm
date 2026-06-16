@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { formatCurrency, formatDate, isOverdue, cn } from "@/lib/utils";
+import { sumMoney } from "@/lib/money";
 import { Settings2, DollarSign, Wrench, FileWarning } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function AircraftManagementPage() {
     orderBy: { createdAt: "desc" },
   });
 
-  const totalRevenue = accounts.reduce((s, a) => s + a.charterRevenueEstimate, 0);
+  const totalRevenue = sumMoney(accounts.map((a) => a.charterRevenueEstimate));
   const avgUtil = accounts.length ? Math.round(accounts.reduce((s, a) => s + a.monthlyUtilization, 0) / accounts.length) : 0;
   const openTasks = accounts.reduce((s, a) => s + a.openTasksCount, 0);
   const reportsDue = accounts.filter((a) => a.nextOwnerReportDate && a.nextOwnerReportDate < new Date(Date.now() + 7 * 864e5)).length;

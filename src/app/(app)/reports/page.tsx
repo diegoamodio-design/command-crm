@@ -6,6 +6,7 @@ import { RevenueAreaChart, SimpleBarChart, DonutChart } from "@/components/chart
 import { formatCurrency } from "@/lib/utils";
 import { trailingMonths } from "@/lib/dates";
 import { LEAD_STAGES } from "@/lib/constants";
+import { sumMoney, toNumber } from "@/lib/money";
 import { DollarSign, TrendingUp, Target, FileCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -30,9 +31,9 @@ export default async function ReportsPage() {
   ]);
 
   // Revenue
-  const revenueByMonth = months.map((m) => ({ label: m.label, value: paidInvoices.filter((i) => i.issuedAt && i.issuedAt >= m.start && i.issuedAt <= m.end).reduce((s, i) => s + i.amount, 0) }));
-  const totalRevenue = paidInvoices.reduce((s, i) => s + i.amount, 0);
-  const charterRevenue = paidInvoices.filter((i) => i.description?.includes("Charter")).reduce((s, i) => s + i.amount, 0);
+  const revenueByMonth = months.map((m) => ({ label: m.label, value: paidInvoices.filter((i) => i.issuedAt && i.issuedAt >= m.start && i.issuedAt <= m.end).reduce((s, i) => s + toNumber(i.amount), 0) }));
+  const totalRevenue = sumMoney(paidInvoices.map((i) => i.amount));
+  const charterRevenue = sumMoney(paidInvoices.filter((i) => i.description?.includes("Charter")).map((i) => i.amount));
 
   // Conversion / win rates
   const decidedLeads = leads.filter((l) => ["Won", "Lost"].includes(l.stage));
@@ -40,12 +41,12 @@ export default async function ReportsPage() {
   const decidedQuotes = quotes.filter((q) => ["Approved", "Declined"].includes(q.status));
   const quoteWinRate = decidedQuotes.length ? Math.round((decidedQuotes.filter((q) => q.status === "Approved").length / decidedQuotes.length) * 100) : 0;
   const approvedQuotes = quotes.filter((q) => q.status === "Approved");
-  const avgDeal = approvedQuotes.length ? approvedQuotes.reduce((s, q) => s + q.total, 0) / approvedQuotes.length : 0;
+  const avgDeal = approvedQuotes.length ? sumMoney(approvedQuotes.map((q) => q.total)) / approvedQuotes.length : 0;
 
   // Pipeline
-  const pipelineValue = leads.filter((l) => OPEN_LEAD.includes(l.stage)).reduce((s, l) => s + l.estimatedValue, 0) + quotes.filter((q) => ["Draft", "Sent", "Viewed"].includes(q.status)).reduce((s, q) => s + q.total, 0);
-  const pipelineByStage = LEAD_STAGES.filter((s) => !["Won", "Lost"].includes(s)).map((stage) => ({ label: stage.replace(" Scheduled", "").replace("New ", ""), value: leads.filter((l) => l.stage === stage).reduce((sum, l) => sum + l.estimatedValue, 0) }));
-  const salesPipeline = sales.filter((d) => d.stage !== "Delivery Post Sale").reduce((s, d) => s + d.budgetOrAskingPrice, 0);
+  const pipelineValue = sumMoney(leads.filter((l) => OPEN_LEAD.includes(l.stage)).map((l) => l.estimatedValue)) + sumMoney(quotes.filter((q) => ["Draft", "Sent", "Viewed"].includes(q.status)).map((q) => q.total));
+  const pipelineByStage = LEAD_STAGES.filter((s) => !["Won", "Lost"].includes(s)).map((stage) => ({ label: stage.replace(" Scheduled", "").replace("New ", ""), value: sumMoney(leads.filter((l) => l.stage === stage).map((l) => l.estimatedValue)) }));
+  const salesPipeline = sumMoney(sales.filter((d) => d.stage !== "Delivery Post Sale").map((d) => d.budgetOrAskingPrice));
 
   // Segments
   const segmentMap = new Map<string, number>();
@@ -63,7 +64,7 @@ export default async function ReportsPage() {
   const overdueByUser = users.map((u) => ({ label: u.name.split(" ")[0], value: tasks.filter((t) => t.assignedUserId === u.id && t.dueDate && t.dueDate < now && ["Open", "In Progress"].includes(t.status)).length })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
 
   // Top clients
-  const topClients = [...clients].sort((a, b) => b.lifetimeValue - a.lifetimeValue).slice(0, 8);
+  const topClients = [...clients].sort((a, b) => toNumber(b.lifetimeValue) - toNumber(a.lifetimeValue)).slice(0, 8);
 
   const jetSold = jetCards._sum.hoursPurchased ?? 0;
   const jetUsed = jetCards._sum.hoursUsed ?? 0;

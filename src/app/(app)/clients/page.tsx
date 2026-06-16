@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { NewClientButton } from "@/components/clients/NewClientButton";
 import { CLIENT_TYPES, CLIENT_STATUSES } from "@/lib/constants";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
+import { toNumber } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +72,7 @@ export default async function ClientsPage({
     preferredAircraftClass: c.preferredAircraftClass,
     lastContactAt: c.lastContactAt,
     nextFollowUpAt: c.nextFollowUpAt,
-    lifetimeValue: c.lifetimeValue,
+    lifetimeValue: toNumber(c.lifetimeValue),
     manager: c.assignedUser?.name ?? null,
   }));
 

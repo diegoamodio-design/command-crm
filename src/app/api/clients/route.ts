@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseNonNegativeMoney } from "@/lib/money";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     if (!body.firstName?.trim() || !body.lastName?.trim())
       return NextResponse.json({ error: "Name required" }, { status: 400 });
+    const lifetimeValue = parseNonNegativeMoney(body.lifetimeValue, "Lifetime value");
+    if ("error" in lifetimeValue) return NextResponse.json({ error: lifetimeValue.error }, { status: 400 });
     const client = await prisma.client.create({
       data: {
         firstName: body.firstName.trim(),
@@ -18,7 +21,7 @@ export async function POST(req: Request) {
         homeAirport: body.homeAirport || null,
         preferredAircraftClass: body.preferredAircraftClass || null,
         assignedUserId: body.assignedUserId || null,
-        lifetimeValue: Number(body.lifetimeValue) || 0,
+        lifetimeValue: lifetimeValue.value,
       },
     });
     return NextResponse.json({ client }, { status: 201 });

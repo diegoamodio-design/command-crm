@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { RevenueAreaChart } from "@/components/charts/Charts";
 import { formatCurrency, formatNumber, formatDate, relativeDate, cn } from "@/lib/utils";
 import { todayRange, weekAgo, thisMonthRange, trailingMonths } from "@/lib/dates";
+import { sumMoney, toNumber } from "@/lib/money";
 import {
   Target,
   PlaneTakeoff,
@@ -100,10 +101,10 @@ async function getData() {
     label: m.label,
     value: paidInvoices
       .filter((inv) => inv.issuedAt && inv.issuedAt >= m.start && inv.issuedAt <= m.end)
-      .reduce((s, inv) => s + inv.amount, 0),
+      .reduce((s, inv) => s + toNumber(inv.amount), 0),
   }));
 
-  const pipelineValue = (leadPipeline._sum.estimatedValue ?? 0) + (openQuoteValue._sum.total ?? 0);
+  const pipelineValue = sumMoney([leadPipeline._sum.estimatedValue, openQuoteValue._sum.total]);
 
   return {
     stats: {
@@ -118,7 +119,7 @@ async function getData() {
       aircraftMaintenance,
       jetCardHours: jetCardAgg._sum.hoursRemaining ?? 0,
       ownerAlerts,
-      monthlyRevenue: paidThisMonth._sum.amount ?? 0,
+      monthlyRevenue: toNumber(paidThisMonth._sum.amount),
       pipelineValue,
       tasksDueToday,
       overdueTasks,

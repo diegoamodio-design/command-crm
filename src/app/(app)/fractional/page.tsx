@@ -5,6 +5,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import { Avatar } from "@/components/ui/Avatar";
 import { FRACTIONAL_STAGES } from "@/lib/constants";
 import { formatCurrency } from "@/lib/utils";
+import { sumMoney } from "@/lib/money";
 import { PieChart } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function FractionalPage() {
   const opps = await prisma.fractionalOwnershipOpportunity.findMany({ include: { client: true, assignedUser: true }, orderBy: { createdAt: "desc" } });
   const active = opps.filter((o) => !["Lost", "Active Owner"].includes(o.stage));
-  const pipelineValue = active.reduce((s, o) => s + o.budget, 0);
+  const pipelineValue = sumMoney(active.map((o) => o.budget));
   const activeOwners = opps.filter((o) => o.stage === "Active Owner").length;
 
   return (

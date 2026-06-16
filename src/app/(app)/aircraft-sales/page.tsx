@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Pill } from "@/components/ui/Badge";
 import { SALES_STAGES } from "@/lib/constants";
 import { formatCurrency } from "@/lib/utils";
+import { sumMoney } from "@/lib/money";
 import { Briefcase, AlertCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function AircraftSalesPage() {
   const deals = await prisma.aircraftSalesDeal.findMany({ include: { client: true, assignedBroker: true }, orderBy: { createdAt: "desc" } });
   const active = deals.filter((d) => d.stage !== "Delivery Post Sale");
-  const pipelineValue = active.reduce((s, d) => s + d.budgetOrAskingPrice, 0);
+  const pipelineValue = sumMoney(active.map((d) => d.budgetOrAskingPrice));
   const acquisitions = deals.filter((d) => d.dealType === "Acquisition").length;
 
   return (

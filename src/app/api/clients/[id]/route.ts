@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { AIRCRAFT_CATEGORIES, CLIENT_STATUSES, CLIENT_TYPES } from "@/lib/constants";
+import { parseNonNegativeMoney } from "@/lib/money";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -78,10 +79,9 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     }
     for (const key of OPTIONAL_TEXT_FIELDS) if (key in body) data[key] = text(body[key]) || null;
     if ("lifetimeValue" in body) {
-      const lifetimeValue = Number(body.lifetimeValue);
-      if (!Number.isFinite(lifetimeValue) || lifetimeValue < 0)
-        return NextResponse.json({ error: "Lifetime value must be a non-negative number" }, { status: 400 });
-      data.lifetimeValue = lifetimeValue;
+      const lifetimeValue = parseNonNegativeMoney(body.lifetimeValue, "Lifetime value");
+      if ("error" in lifetimeValue) return NextResponse.json({ error: lifetimeValue.error }, { status: 400 });
+      data.lifetimeValue = lifetimeValue.value;
     }
     if ("nextFollowUpAt" in body) {
       const raw = text(body.nextFollowUpAt);

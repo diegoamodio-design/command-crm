@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { ListToolbar } from "@/components/ui/ListToolbar";
 import { LeadsClient, type LeadRow } from "@/components/leads/LeadsClient";
 import { LEAD_TYPES, LEAD_SOURCES, LEAD_STAGES, PRIORITIES } from "@/lib/constants";
+import { toNumber } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,7 @@ export default async function LeadsPage({
     source: l.source,
     stage: l.stage,
     priority: l.priority,
-    estimatedValue: l.estimatedValue,
+    estimatedValue: toNumber(l.estimatedValue),
     routeOrMission: l.routeOrMission,
     preferredAircraftClass: l.preferredAircraftClass,
     passengerCount: l.passengerCount,

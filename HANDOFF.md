@@ -3,8 +3,10 @@
 This document orients another AI coding/review agent (Codex, Antigravity, or a
 future Claude session) to the project. It is **honest about what works and what
 is only scaffolded.** Read this first. See also `AGENTS.md` (working rules),
-`README.md` (full setup + AWS notes), and **`DEMO_READINESS_REPORT.md`** (latest
-demo-readiness sprint on branch `claude/demo-readiness-fixes`).
+`README.md` (full setup + AWS notes), **`DEMO_READINESS_REPORT.md`** (latest
+demo-readiness sprint on branch `claude/demo-readiness-fixes`), and
+**`DB_HARDENING_REPORT.md`** (Decimal money fields, quote counter, and
+PostgreSQL runtime-test status).
 
 > **Codex reviewer:** start with **`CODEX_DEMO_REVIEW_START_HERE.md`** — it scopes
 > exactly what to review on the `claude/demo-readiness-fixes` branch.
@@ -41,7 +43,8 @@ demo-readiness sprint on branch `claude/demo-readiness-fixes`).
 
 **Portability:** all status/category fields are stored as portable `String`s
 (validated in `src/lib/constants.ts`), so the same schema runs on SQLite and
-PostgreSQL. Switch with `npm run db:use-postgres` / `npm run db:use-sqlite`.
+PostgreSQL. Money/currency fields use Prisma `Decimal`. Switch with
+`npm run db:use-postgres` / `npm run db:use-sqlite`.
 
 ---
 
@@ -105,8 +108,10 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 | `src/lib/aws/ses.ts` | SES email wrapper (scaffold, logs locally) |
 | `src/lib/auth/session.ts` | Session accessors and RBAC helper predicates/guards |
 | `src/lib/auth/cognito.ts` | Cognito endpoint helpers; provider is wired in `src/auth.ts` |
+| `src/lib/money.ts` | Decimal-safe display conversion, summing, and money input parsing |
 | `README.md` | Setup + AWS deployment notes |
 | `AGENTS.md` | Operating rules for agents |
+| `DB_HARDENING_REPORT.md` | Database hardening status, Decimal strategy, quote counter, Postgres runtime blocker |
 | `.env.example` | All env vars (core + AWS) |
 | `Dockerfile` / `docker-compose.yml` / `.dockerignore` | Container + local Postgres |
 
@@ -132,6 +137,9 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
   operational notes editing.
 - **Quote Builder:** creates quotes from charter requests, creates aircraft
   options, calculates server-authoritative totals, and schedules follow-up.
+- **Database hardening:** money/currency fields use Prisma `Decimal`; quote
+  totals are server-authoritative Decimal calculations; quote numbers use a
+  transaction-backed `Counter` row. SQLite local seed/build passed.
 - **Clients/Documents:** client profile editing and mock document metadata record
   creation work for internal demo.
 - **Trips:** interactive checklist toggles, service-status controls, manifest.
@@ -153,7 +161,7 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 | **Cognito** | Wired as the Auth.js production provider (`src/auth.ts`); enabled when env vars are set. **Not yet runtime-tested against a live Cognito pool.** |
 | **S3 uploads/downloads** | `src/lib/aws/s3.ts` — pre-signed URL helpers ready, **not wired for real file transfer**; Documents UI creates metadata records with mock URLs only. |
 | **SES email** | `src/lib/aws/ses.ts` — send + templated helpers ready, **not triggered by any workflow**; logs instead of sending locally. |
-| **PostgreSQL / RDS** | Schema **validated** against the postgres provider, but **no live runtime test** (Docker is not installed in this environment). |
+| **PostgreSQL / RDS** | Schema **validated** against the postgres provider after Decimal/counter hardening, but **no live runtime test** (Docker/Postgres unavailable in this environment). |
 | **App Runner / Fargate** | Dockerfile + compose provided; **not built or deployed** here. |
 | **Document upload/download** | UI shows metadata + statuses only; no file transfer yet. |
 | **Real email sending** | None — see SES above. |
@@ -184,10 +192,14 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 
 ## 9. Known Risks (honest)
 
-- **SQLite → PostgreSQL:** schema is portable and **validated** for Postgres,
-  but the production DB path has **not been runtime-verified** (Docker is not
-  available here). First RDS bring-up should run `db:use-postgres` →
-  `prisma db push` → `db:seed` → `build` and watch for engine/SSL issues.
+- **SQLite → PostgreSQL:** schema is portable and **validated** for Postgres
+  with Decimal money fields and the quote counter, but the production DB path
+  has **not been runtime-verified** (Docker/Postgres unavailable here). First
+  RDS bring-up should run `db:use-postgres` → migrations or `prisma db push`
+  against a live Postgres → `db:seed` → `build` and watch for engine/SSL issues.
+- **Money/accounting:** risky currency `Float` fields were moved to Prisma
+  `Decimal`, but this is not a full accounting system. Invoices remain read
+  views; no ledger, payment processing, tax logic, or audit trail was added.
 - **Auth/security:** Authentication is now **enforced** (Auth.js — local demo +
   Cognito provider; middleware + 401 + RBAC helpers). **Still not production-ready:**
   Cognito is not runtime-tested against a live pool, per-route RBAC is partial, and
@@ -230,6 +242,9 @@ Step-by-step setup notes are in `README.md` → "Production Deployment — AWS".
 - Validate the PostgreSQL path: `npm run db:use-postgres`, point `DATABASE_URL`
   at a Postgres instance (or `docker compose up -d db`), `prisma db push`,
   `db:seed`, `build`. Report results. Then `npm run db:use-sqlite`.
+- For database work, read `DB_HARDENING_REPORT.md`. Do not claim PostgreSQL
+  runtime readiness until the schema and seed actually run against live
+  PostgreSQL/RDS.
 - Finish/replace scaffolds only when explicitly scoped (auth, S3 wiring, SES
   wiring) — make **minimal, safe fixes** and keep the MVP stable.
 - **Always run `npm run build` after changes.** Don't touch the UI design.
@@ -259,6 +274,7 @@ PRISMA_STATUS:         PASS
 AUDIT_STATUS:          PASS   (0 vulnerabilities at moderate+)
 ROUTE_SWEEP_STATUS:    PASS   (all routes 200, no runtime errors; /fractional-ownership 307→/fractional)
 POSTGRES_STATUS:       SCHEMA VALIDATED ONLY   (no live DB runtime test — Docker unavailable)
+DB_HARDENING_STATUS:   PASS   (Decimal money fields, server totals, quote counter; live Postgres runtime blocked)
 AWS_READY_STATUS:      PARTIAL   (Dockerfile, env, S3/SES/Cognito wrappers, RDS path; not deployed/wired)
 CODEX_READY:           COMPLETE
 ANTIGRAVITY_READY:     YES
@@ -274,6 +290,13 @@ CODEX_QA_REPORT + ANTIGRAVITY_START_HERE exist, and no known crash-level bugs
 remain from the Codex pass. Demo-readiness QA follow-up is on
 `codex/demo-readiness-qa`; it keeps the same feature scope and hardens API
 validation plus handoff accuracy.
+
+**DB_HARDENING_STATUS: PASS** — database hardening is complete on branch
+`codex/postgres-db-hardening` for SQLite local dev and PostgreSQL-provider
+schema validation. Money/currency fields use Prisma `Decimal`, quote totals are
+server-authoritative, and quote numbers use a transaction-backed `Counter`.
+Live PostgreSQL/RDS runtime remains **not tested** because Docker/Postgres are
+unavailable in this environment.
 
 **ANTIGRAVITY_READY: YES** — app runs locally, the main workflow is testable,
 and all UI pages render. **ANTIGRAVITY_RETEST_READY: YES** for internal-demo
