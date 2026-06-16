@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { DOCUMENT_STATUSES, DOCUMENT_TYPES } from "@/lib/constants";
+import { requireCapability, canManageDocuments } from "@/lib/auth/session";
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const parseDate = (value: unknown) => {
@@ -12,6 +13,10 @@ const parseDate = (value: unknown) => {
 
 export async function POST(req: Request) {
   try {
+    // RBAC: managing documents requires the manage-documents capability.
+    const guard = await requireCapability(canManageDocuments);
+    if (guard instanceof NextResponse) return guard;
+
     const body = await req.json();
     const fileName = text(body.fileName);
     if (!fileName) return NextResponse.json({ error: "File name is required" }, { status: 400 });

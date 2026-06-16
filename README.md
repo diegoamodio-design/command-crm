@@ -11,8 +11,10 @@ tasks, documents, and executive reporting.
 > **Status:** MVP, stabilized. Builds clean on Next.js 16, audit is clean, all
 > main routes render, and core workflows work. The demo-readiness branch adds
 > charter request intake, a quote builder, client profile editing, and document
-> metadata capture. Authentication, real S3 uploads/downloads, and SES email are
-> **scaffolded, not yet enforced/wired** — see [What's scaffolded](#-whats-scaffolded-not-production-ready).
+> metadata capture. **Authentication is now enforced** (Auth.js — local demo auth
+> + Cognito provider; see [`AUTH_RBAC_REPORT.md`](AUTH_RBAC_REPORT.md)), though
+> Cognito is not yet runtime-tested against a live pool. Real S3 uploads/downloads
+> and SES email remain **scaffolded** — see [What's scaffolded](#-whats-scaffolded-not-production-ready).
 >
 > **Reviewing or handing off this repo?** Start with **[`HANDOFF.md`](HANDOFF.md)**
 > (status, verified workflows, risks, Codex/Antigravity instructions) and
@@ -22,7 +24,8 @@ tasks, documents, and executive reporting.
 
 ## Agent Handoff Files
 
-- **[`CODEX_DEMO_REVIEW_START_HERE.md`](CODEX_DEMO_REVIEW_START_HERE.md)** - **start here for the next Codex review** of the demo-readiness branch.
+- **[`AUTH_RBAC_REPORT.md`](AUTH_RBAC_REPORT.md)** - **auth/RBAC foundation** (Auth.js + Cognito + local demo auth, route protection, role helpers).
+- **[`CODEX_DEMO_REVIEW_START_HERE.md`](CODEX_DEMO_REVIEW_START_HERE.md)** - start here for the Codex review of the demo-readiness branch.
 - **[`HANDOFF.md`](HANDOFF.md)** - current project status, verified workflows, and known risks.
 - **[`DEMO_READINESS_REPORT.md`](DEMO_READINESS_REPORT.md)** - demo-readiness sprint (charter/quote/client/document create flows).
 - **[`CODEX_QA_REPORT.md`](CODEX_QA_REPORT.md)** - Codex senior engineer QA report.
@@ -164,10 +167,14 @@ The relative demo URL (`file:./dev.db`) is intended for `npm run dev`,
    later pass — currently document file URLs are placeholders.)*
 
 ### 5. Amazon Cognito (auth)
-1. Create a **User Pool** + **App Client**; set `COGNITO_*` vars.
-2. Auth is **not enforced yet** — see `src/lib/auth/cognito.ts` for the exact
-   next steps (add Auth.js Cognito provider + `middleware.ts` to protect the
-   `(app)` route group + verify ID tokens via JWKS).
+1. Create a **User Pool** + **App Client**; set `COGNITO_CLIENT_ID`,
+   `COGNITO_CLIENT_SECRET`, and `COGNITO_USER_POOL_ID` + `COGNITO_REGION`
+   (or `COGNITO_ISSUER`), plus `AUTH_SECRET`.
+2. Auth **is enforced** via Auth.js (`src/auth.ts`, `src/middleware.ts`). Setting
+   the Cognito vars switches the login from local demo auth to real Cognito and
+   disables the local fallback. **Verify against a live pool** (callback URL,
+   client secret, issuer, role mapping) — not yet runtime-tested. See
+   [`AUTH_RBAC_REPORT.md`](AUTH_RBAC_REPORT.md).
 
 ### 6. Amazon SES (email)
 1. Verify a sending domain/address; set `SES_FROM_EMAIL`; move out of sandbox
@@ -225,8 +232,11 @@ AWS (all optional locally): `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
 
 ## 🟡 What's Scaffolded (not production-ready)
 
-- **Authentication** — `/login` is a demo; no session enforcement. Cognito is
-  scaffolded in `src/lib/auth/cognito.ts`. Every route is currently public.
+- **Authentication** — ✅ **enforced** (Auth.js v5): middleware protects all pages
+  (redirect → `/login`) and APIs (401). Local demo auth works out of the box; the
+  Cognito provider is wired but **not runtime-tested against a live pool**. RBAC
+  helpers exist and gate documents + quote-approval; full per-route RBAC is
+  partial. See [`AUTH_RBAC_REPORT.md`](AUTH_RBAC_REPORT.md).
 - **S3 document upload/download** — wrapper ready; real file transfer is not
   wired; document UI stores metadata and mock file URLs only.
 - **SES email** — helpers ready; not triggered by any workflow; logs locally.

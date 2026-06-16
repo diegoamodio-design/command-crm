@@ -146,8 +146,8 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
 
 | Area | Status |
 |------|--------|
-| **Authentication** | `/login` is a demo door; **no session enforcement; every route is public.** |
-| **Cognito** | `src/lib/auth/cognito.ts` — config + Hosted UI URL helpers only; `verifyIdToken` intentionally throws. |
+| **Authentication** | ✅ **Enforced** via Auth.js v5 (branch `claude/auth-rbac-foundation`): middleware redirects pages → `/login` and returns 401 for APIs. Local demo auth + RBAC helpers. See `AUTH_RBAC_REPORT.md`. |
+| **Cognito** | Wired as the Auth.js production provider (`src/auth.ts`); enabled when env vars are set. **Not yet runtime-tested against a live Cognito pool.** |
 | **S3 uploads/downloads** | `src/lib/aws/s3.ts` — pre-signed URL helpers ready, **not wired for real file transfer**; Documents UI creates metadata records with mock URLs only. |
 | **SES email** | `src/lib/aws/ses.ts` — send + templated helpers ready, **not triggered by any workflow**; logs instead of sending locally. |
 | **PostgreSQL / RDS** | Schema **validated** against the postgres provider, but **no live runtime test** (Docker is not installed in this environment). |
@@ -185,9 +185,11 @@ The app runs **without any AWS credentials**. Login is at `/login` (demo users).
   but the production DB path has **not been runtime-verified** (Docker is not
   available here). First RDS bring-up should run `db:use-postgres` →
   `prisma db push` → `db:seed` → `build` and watch for engine/SSL issues.
-- **Auth/security:** **NOT production-ready.** No auth is enforced; all routes
-  and APIs are public. Do not expose to the internet before Cognito + route
-  protection land. Handles sensitive data (PII, passports/IDs, invoices, notes).
+- **Auth/security:** Authentication is now **enforced** (Auth.js — local demo +
+  Cognito provider; middleware + 401 + RBAC helpers). **Still not production-ready:**
+  Cognito is not runtime-tested against a live pool, per-route RBAC is partial, and
+  there's no rate limiting / audit logging / session-cookie hardening yet. Handles
+  sensitive data (PII, passports/IDs, invoices, notes) — keep private until verified.
 - **AWS deployment:** **NOT complete.** Dockerfile/compose are provided and the
   empty `public/` directory is tracked for standalone builds, but the image has
   not been built/deployed; App Runner/RDS/S3/Cognito/SES are unconfigured.

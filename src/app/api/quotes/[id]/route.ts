@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiAuth, requireCapability, canApproveQuotes } from "@/lib/auth/session";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -7,6 +8,13 @@ export async function PATCH(req: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
     const body = await req.json();
+    // RBAC: approving a quote requires the approve-quotes capability; other
+    // edits just require an authenticated user. (Auth is also enforced by middleware.)
+    const guard = body?.status === "Approved"
+      ? await requireCapability(canApproveQuotes)
+      : await requireApiAuth();
+    if (guard instanceof NextResponse) return guard;
+
     const data: Record<string, unknown> = {};
     if ("status" in body) data.status = body.status;
     if ("internalNotes" in body) data.internalNotes = body.internalNotes || null;

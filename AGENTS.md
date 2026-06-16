@@ -126,8 +126,10 @@ Implemented automations (`src/lib/automations.ts`):
 This app handles sensitive data: client PII, **passports/IDs**, invoices,
 private notes, travel patterns, and (later) documents and authentication.
 
-- Auth is **NOT enforced yet** — every route is currently public. Treat the
-  app as a trusted-network demo until Cognito + route protection land.
+- Auth is now **enforced** via Auth.js v5 (middleware + API 401 + RBAC helpers in
+  `src/lib/auth/session.ts`; see `AUTH_RBAC_REPORT.md`). Local demo auth works
+  without Cognito; the Cognito provider is wired but **not runtime-tested**. Keep
+  the app private until Cognito is verified and per-route RBAC is completed.
 - When wiring S3, use pre-signed URLs and least-privilege bucket policies; do
   not make document objects public.
 - Enforce role-based access (the `User.role` field) once auth exists.

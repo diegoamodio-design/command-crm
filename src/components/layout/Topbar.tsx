@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { signOut } from "next-auth/react";
 import { useState, useRef, useEffect } from "react";
-import { Search, Plus, Bell, ChevronDown, Check } from "lucide-react";
+import { Search, Plus, Bell, ChevronDown, LogOut } from "lucide-react";
 import { cn, relativeDate } from "@/lib/utils";
 
 type NotificationItem = {
@@ -169,9 +170,12 @@ export function Topbar({
               <Link href="/settings" onClick={() => setOpenMenu(null)} className="mt-1 block rounded-lg px-3 py-2 text-sm text-charcoal-700 hover:bg-ivory-100">
                 Settings
               </Link>
-              <Link href="/login" onClick={() => setOpenMenu(null)} className="block rounded-lg px-3 py-2 text-sm text-charcoal-700 hover:bg-ivory-100">
-                <span className="inline-flex items-center gap-2"><Check className="h-3.5 w-3.5 text-emerald-500" />Sign out</span>
-              </Link>
+              <button
+                onClick={() => { setOpenMenu(null); signOut({ redirectTo: "/login" }); }}
+                className="block w-full rounded-lg px-3 py-2 text-left text-sm text-charcoal-700 hover:bg-ivory-100"
+              >
+                <span className="inline-flex items-center gap-2"><LogOut className="h-3.5 w-3.5 text-charcoal-500" />Sign out</span>
+              </button>
             </div>
           )}
         </div>

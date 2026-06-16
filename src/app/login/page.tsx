@@ -1,12 +1,28 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { Plane } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { Avatar } from "@/components/ui/Avatar";
-import { Plane, ArrowRight } from "lucide-react";
+import { auth } from "@/auth";
+import { isCognitoConfigured, isLocalAuthEnabled, env } from "@/lib/env";
+import { LoginForm } from "@/components/auth/LoginForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
-  const users = await prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" } });
+  // Already signed in → go to the app.
+  const session = await auth();
+  if (session?.user) redirect("/");
+
+  const mode: "cognito" | "local" | "none" = isCognitoConfigured()
+    ? "cognito"
+    : isLocalAuthEnabled()
+      ? "local"
+      : "none";
+
+  const users =
+    mode === "local"
+      ? (await prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { name: true, role: true, email: true } }))
+      : [];
 
   return (
     <div className="flex min-h-screen">
@@ -26,7 +42,7 @@ export default async function LoginPage() {
           <h1 className="font-serif text-4xl font-semibold leading-tight text-ivory-50">
             The private aviation operating system.
           </h1>
-          <p className="mt-4 max-w-md text-charcoal-600/90 text-ivory-200/70">
+          <p className="mt-4 max-w-md text-ivory-200/70">
             Charter, jet cards, fractional ownership, management, sales, and concierge — every relationship, discreet and elevated.
           </p>
         </div>
@@ -45,36 +61,9 @@ export default async function LoginPage() {
             </div>
           </div>
 
-          <h2 className="text-2xl font-semibold text-charcoal-900">Welcome back</h2>
-          <p className="mt-1 text-sm text-charcoal-600">Sign in to your Legacy Command workspace.</p>
-
-          <form className="mt-6 space-y-4">
-            <div>
-              <span className="label">Email</span>
-              <input className="input" type="email" defaultValue="eleanor.vance@legacyaviationgroup.com" />
-            </div>
-            <div>
-              <span className="label">Password</span>
-              <input className="input" type="password" defaultValue="demo" />
-            </div>
-            <Link href="/" className="btn-primary w-full">Sign In <ArrowRight className="h-4 w-4" /></Link>
-          </form>
-
-          <div className="mt-8">
-            <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-charcoal-600">Demo users — click to enter</div>
-            <div className="space-y-1.5">
-              {users.map((u) => (
-                <Link key={u.id} href="/" className="flex items-center gap-3 rounded-lg border border-ivory-300 bg-white px-3 py-2 transition hover:border-navy-300 hover:bg-white">
-                  <Avatar name={u.name} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-charcoal-800">{u.name}</div>
-                    <div className="truncate text-xs text-charcoal-600">{u.role}</div>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-charcoal-600/40" />
-                </Link>
-              ))}
-            </div>
-          </div>
+          <Suspense fallback={<p className="text-sm text-charcoal-600">Loading sign-in…</p>}>
+            <LoginForm mode={mode} users={users} localPassword={env.auth.localPassword} />
+          </Suspense>
         </div>
       </div>
     </div>

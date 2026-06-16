@@ -2,11 +2,22 @@ import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { Providers } from "@/components/Providers";
 import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/auth/session";
 
 async function getShellData() {
-  const user =
-    (await prisma.user.findFirst({ where: { role: "Admin" } })) ??
-    (await prisma.user.findFirst());
+  // The current user comes from the authenticated session (middleware guards
+  // every app route, so a session is expected here).
+  const sessionUser = await getSessionUser();
+  const dbUser = sessionUser?.id
+    ? await prisma.user.findUnique({ where: { id: sessionUser.id } })
+    : null;
+
+  const user = dbUser
+    ? { name: dbUser.name, role: dbUser.role, title: dbUser.title, id: dbUser.id }
+    : sessionUser
+      ? { name: sessionUser.name ?? "Legacy User", role: sessionUser.role, title: null, id: sessionUser.id }
+      : null;
+
   const notifications = user
     ? await prisma.notification.findMany({
         where: { userId: user.id },
